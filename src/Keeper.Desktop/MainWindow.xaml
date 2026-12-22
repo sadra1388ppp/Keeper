@@ -158,13 +158,17 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Margin="0,0,10,0">
                                             <TextBlock Text="Password" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
-                                            <PasswordBox x:Name="EncryptPassword" />
+                                            <PasswordBox x:Name="EncryptPassword" PasswordChanged="EncryptPassword_Changed"/>
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Margin="10,0,0,0">
                                             <TextBlock Text="Confirm password" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
                                             <PasswordBox x:Name="ConfirmPassword"/>
                                         </StackPanel>
                                     </Grid>
+                                    <WrapPanel Margin="0,6,0,0">
+                                        <Button Content="Generate strong password" Style="{StaticResource SecondaryButton}" Click="GeneratePassword_Click"/>
+                                        <TextBlock x:Name="PasswordStrengthText" Text="Password strength: not set" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11"/>
+                                    </WrapPanel>
                                     <TextBlock Text="Output folder" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,8,0,0"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>

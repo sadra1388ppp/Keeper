@@ -90,6 +90,19 @@ public partial class MainWindow : Window
 
     private void ClearEncryptFiles_Click(object sender, RoutedEventArgs e) => _encryptFiles.Clear();
 
+    private void GeneratePassword_Click(object sender, RoutedEventArgs e)
+    {
+        var password = PasswordTools.Generate();
+        EncryptPassword.Password = password;
+        ConfirmPassword.Password = password;
+        SetStatus("A new strong password was generated. Save it somewhere safe.");
+    }
+
+    private void EncryptPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        PasswordStrengthText.Text = PasswordTools.Describe(EncryptPassword.Password);
+    }
+
     private void AddDecryptFiles_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -142,9 +155,9 @@ public partial class MainWindow : Window
         }
 
         var password = EncryptPassword.Password;
-        if (string.IsNullOrWhiteSpace(password) || password != ConfirmPassword.Password)
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 8 || password != ConfirmPassword.Password)
         {
-            ShowMessage("Enter a password and confirm that both fields match.");
+            ShowMessage("Use a password with at least 8 characters and confirm that both fields match.");
             return;
         }
 
