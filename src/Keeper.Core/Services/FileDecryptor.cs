@@ -136,6 +136,7 @@ public sealed class FileDecryptor
 
             await output.FlushAsync(cancellationToken);
             output.Flush(flushToDisk: true);
+            await output.DisposeAsync();
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, outputPath);
             temporaryPath = null;

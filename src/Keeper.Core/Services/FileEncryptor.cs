@@ -122,6 +122,7 @@ public sealed class FileEncryptor
             await output.WriteAsync(footerTag, cancellationToken);
             await output.FlushAsync(cancellationToken);
             output.Flush(flushToDisk: true);
+            await output.DisposeAsync();
 
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporaryPath, destinationFullPath);
