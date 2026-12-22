@@ -24,7 +24,7 @@
                     <Border Width="42" Height="42" CornerRadius="13" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Left">
                         <TextBlock Text="K" FontSize="26" FontWeight="Bold" Foreground="#071A1A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <TextBlock Text="KEEPER" FontSize="23" FontWeight="Bold" Margin="0,10,0,0" CharacterSpacing="120"/>
+                    <TextBlock Text="KEEPER" FontSize="23" FontWeight="Bold" Margin="0,10,0,0"/>
                     <TextBlock Text="PRIVATE FILE PROTECTION" FontSize="9" Foreground="{DynamicResource TextMuted}" Margin="1,2,0,0"/>
                 </StackPanel>
 
@@ -292,7 +292,7 @@
                                 <StackPanel>
                                     <TextBlock Text="About Keeper security" FontSize="17" FontWeight="SemiBold"/>
                                     <TextBlock Text="Keeper v1 uses chunked AES-256-GCM and PBKDF2-HMAC-SHA256. File contents and original file names are authenticated. Keep a safe copy of your password: losing it means the file cannot be recovered." Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                    <TextBlock Text="When a file is opened in Word or another external application, a temporary plaintext file is created. External applications and Windows may create additional copies that Keeper cannot remove." Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    <TextBlock Text="When a file is opened in Word or another external application, a temporary plaintext file is created. Windows and external applications may create additional copies that Keeper cannot remove." Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

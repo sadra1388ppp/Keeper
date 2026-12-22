@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Windows;
+using System.Windows.Controls;
 using Keeper.Core.Models;
 using Keeper.Core.Services;
 using Keeper.Desktop.Models;
@@ -69,7 +69,6 @@ public partial class MainWindow : Window
 
     private void NavigateTo(int index)
     {
-        MainTabs.SelectedIndex = index;
         Navigate_Click(new Button { Tag = index }, new RoutedEventArgs());
     }
 
@@ -119,7 +118,10 @@ public partial class MainWindow : Window
 
     private void ChooseFolder(System.Windows.Controls.TextBox target)
     {
-        var dialog = new OpenFolderDialog { Title = "Choose output folder", InitialDirectory = Directory.Exists(target.Text) ? target.Text : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+        var initial = Directory.Exists(target.Text)
+            ? target.Text
+            : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var dialog = new OpenFolderDialog { Title = "Choose output folder", InitialDirectory = initial };
         if (dialog.ShowDialog(this) == true)
         {
             target.Text = dialog.FolderName;
@@ -245,6 +247,7 @@ public partial class MainWindow : Window
     }
 
     private async void OpenDefault_Click(object sender, RoutedEventArgs e) => await OpenSelectedPackageAsync(string.Empty);
+
     private async void OpenChooseApp_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -254,10 +257,7 @@ public partial class MainWindow : Window
             CheckFileExists = true
         };
         if (dialog.ShowDialog(this) == true)
-        {
-            _settings.SelectedApplicationPath = dialog.FileName;
             await OpenSelectedPackageAsync(dialog.FileName);
-        }
     }
 
     private async Task OpenSelectedPackageAsync(string applicationPath)
@@ -287,8 +287,7 @@ public partial class MainWindow : Window
                 StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
             });
             var result = await _decryptor.DecryptAsync(package, workingDirectory, password, progress);
-            var appPath = string.IsNullOrWhiteSpace(applicationPath) ? _settings.SelectedApplicationPath : applicationPath;
-            ApplicationLauncher.Open(result.OutputPath, appPath);
+            ApplicationLauncher.Open(result.OutputPath, applicationPath);
 
             var session = new EditSession
             {
@@ -370,8 +369,6 @@ public partial class MainWindow : Window
             DecryptProgress.Value = 0;
         }
     }
-
-    private void BrowseApp_Click(object sender, RoutedEventArgs e) { }
 
     private void ToggleTheme_Click(object sender, RoutedEventArgs e)
     {

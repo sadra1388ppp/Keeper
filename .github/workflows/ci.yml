@@ -20,5 +20,5 @@ jobs:
         run: dotnet restore .\Keeper.sln
       - name: Build
         run: dotnet build .\Keeper.sln --configuration Release --no-restore
-      - name: Test
-        run: dotnet test .\Keeper.sln --configuration Release --no-build --logger "trx;LogFileName=keeper-tests.trx"
+      - name: Test core encryption
+        run: dotnet test .\tests\Keeper.Tests\Keeper.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=keeper-tests.trx"

@@ -6,5 +6,4 @@ public sealed class KeeperSettings
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Keeper");
 
     public bool IsDarkTheme { get; set; } = true;
-    public string SelectedApplicationPath { get; set; } = string.Empty;
 }

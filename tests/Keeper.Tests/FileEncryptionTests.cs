@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Keeper.Core.Services;
+using Xunit;
 
 namespace Keeper.Tests;
 
@@ -44,6 +45,32 @@ public sealed class FileEncryptionTests : IDisposable
 
         Assert.Equal(0, result.Length);
         Assert.Empty(await File.ReadAllBytesAsync(result.OutputPath));
+    }
+
+    [Fact]
+    public async Task SamePassword_ProducesDifferentPackages()
+    {
+        var source = Path.Combine(_root, "randomized.txt");
+        await File.WriteAllTextAsync(source, "same content");
+        var first = Path.Combine(_root, "first.keeper");
+        var second = Path.Combine(_root, "second.keeper");
+
+        await _encryptor.EncryptAsync(source, first, "same password");
+        await _encryptor.EncryptAsync(source, second, "same password");
+
+        Assert.NotEqual(await File.ReadAllBytesAsync(first), await File.ReadAllBytesAsync(second));
+    }
+
+    [Fact]
+    public async Task Package_DoesNotExposeOriginalFileName()
+    {
+        var source = Path.Combine(_root, "private-original-name.txt");
+        var package = Path.Combine(_root, "private.keeper");
+        await File.WriteAllTextAsync(source, "private data");
+        await _encryptor.EncryptAsync(source, package, "name protection password");
+
+        var packageText = System.Text.Encoding.UTF8.GetString(await File.ReadAllBytesAsync(package));
+        Assert.DoesNotContain("private-original-name.txt", packageText, StringComparison.Ordinal);
     }
 
     [Fact]

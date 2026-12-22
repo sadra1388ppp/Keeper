@@ -35,6 +35,8 @@ public sealed class FileDecryptor
         var key = PasswordKeyDerivation.Derive(password, header.Salt);
 
         string? temporaryPath = null;
+        var plainBuffer = Array.Empty<byte>();
+        var manifest = Array.Empty<byte>();
         try
         {
             using var aes = new AesGcm(key, KeeperFormat.TagLength);
@@ -48,7 +50,7 @@ public sealed class FileDecryptor
             await KeeperFormat.ReadExactlyAsync(input, manifestCipher, cancellationToken);
             await KeeperFormat.ReadExactlyAsync(input, manifestTag, cancellationToken);
 
-            var manifest = new byte[checked((int)manifestLength)];
+            manifest = new byte[checked((int)manifestLength)];
             aes.Decrypt(
                 KeeperFormat.CreateNonce(header.NoncePrefix, 0),
                 manifestCipher,
@@ -66,7 +68,7 @@ public sealed class FileDecryptor
                 temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 KeeperFormat.ChunkSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-            var plainBuffer = new byte[KeeperFormat.ChunkSize];
+            plainBuffer = new byte[KeeperFormat.ChunkSize];
             var tag = new byte[KeeperFormat.TagLength];
             uint chunkCount = 0;
             ulong totalLength = 0;
@@ -120,6 +122,7 @@ public sealed class FileDecryptor
                     KeeperFormat.CreateRecordAad(header.Bytes, sequence, recordLength));
 
                 await output.WriteAsync(plainBuffer.AsMemory(0, length), cancellationToken);
+                CryptographicOperations.ZeroMemory(plainBuffer.AsSpan(0, length));
                 chunkCount++;
                 totalLength += recordLength;
                 if (totalLength > long.MaxValue)
@@ -146,6 +149,8 @@ public sealed class FileDecryptor
         finally
         {
             CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(plainBuffer);
+            CryptographicOperations.ZeroMemory(manifest);
             if (temporaryPath is not null)
             {
                 try { if (File.Exists(temporaryPath)) File.Delete(temporaryPath); }

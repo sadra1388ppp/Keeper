@@ -34,12 +34,14 @@ public sealed class FileEncryptor
             throw new IOException("A file with that name already exists.");
 
         var temporaryPath = destinationFullPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        var sourceInfo = new FileInfo(sourceFullPath);
-        var totalBytes = sourceInfo.Length;
+        var totalBytes = new FileInfo(sourceFullPath).Length;
         var salt = RandomNumberGenerator.GetBytes(KeeperFormat.SaltLength);
         var noncePrefix = RandomNumberGenerator.GetBytes(KeeperFormat.NoncePrefixLength);
         var header = KeeperFormat.CreateHeader(salt, noncePrefix);
         var key = PasswordKeyDerivation.Derive(password, salt);
+        var plainBuffer = Array.Empty<byte>();
+        var cipherBuffer = Array.Empty<byte>();
+        var manifest = Array.Empty<byte>();
 
         try
         {
@@ -54,7 +56,7 @@ public sealed class FileEncryptor
             await output.WriteAsync(header, cancellationToken);
 
             var metadata = new PackageMetadata { OriginalFileName = Path.GetFileName(sourceFullPath) };
-            var manifest = JsonSerializer.SerializeToUtf8Bytes(metadata);
+            manifest = JsonSerializer.SerializeToUtf8Bytes(metadata);
             var manifestCipher = new byte[manifest.Length];
             var manifestTag = new byte[KeeperFormat.TagLength];
             aes.Encrypt(
@@ -68,9 +70,10 @@ public sealed class FileEncryptor
             await output.WriteAsync(manifestCipher, cancellationToken);
             await output.WriteAsync(manifestTag, cancellationToken);
             CryptographicOperations.ZeroMemory(manifest);
+            manifest = Array.Empty<byte>();
 
-            var plainBuffer = new byte[KeeperFormat.ChunkSize];
-            var cipherBuffer = new byte[KeeperFormat.ChunkSize];
+            plainBuffer = new byte[KeeperFormat.ChunkSize];
+            cipherBuffer = new byte[KeeperFormat.ChunkSize];
             var tag = new byte[KeeperFormat.TagLength];
             uint chunkCount = 0;
             ulong totalProcessed = 0;
@@ -97,6 +100,7 @@ public sealed class FileEncryptor
                 await output.WriteAsync(cipherBuffer.AsMemory(0, length), cancellationToken);
                 await output.WriteAsync(tag, cancellationToken);
 
+                CryptographicOperations.ZeroMemory(plainBuffer.AsSpan(0, length));
                 chunkCount++;
                 totalProcessed += checked((ulong)length);
                 progress?.Report(new TransferProgress(
@@ -131,6 +135,9 @@ public sealed class FileEncryptor
         finally
         {
             CryptographicOperations.ZeroMemory(key);
+            CryptographicOperations.ZeroMemory(plainBuffer);
+            CryptographicOperations.ZeroMemory(cipherBuffer);
+            CryptographicOperations.ZeroMemory(manifest);
         }
     }
 
