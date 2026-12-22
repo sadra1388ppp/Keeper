@@ -12,7 +12,9 @@ public sealed class FileEncryptor
         string destinationPath,
         string password,
         IProgress<TransferProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? originalFileName = null,
+        string entryType = "File")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -55,7 +57,16 @@ public sealed class FileEncryptor
             using var aes = new AesGcm(key, KeeperFormat.TagLength);
             await output.WriteAsync(header, cancellationToken);
 
-            var metadata = new PackageMetadata { OriginalFileName = Path.GetFileName(sourceFullPath) };
+            if (entryType is not ("File" or "FolderArchive"))
+                throw new ArgumentException("Unsupported Keeper package entry type.", nameof(entryType));
+
+            var storedFileName = originalFileName ?? Path.GetFileName(sourceFullPath);
+            KeeperFormat.ValidateOriginalFileName(storedFileName);
+            var metadata = new PackageMetadata
+            {
+                OriginalFileName = storedFileName,
+                EntryType = entryType
+            };
             manifest = JsonSerializer.SerializeToUtf8Bytes(metadata);
             var manifestCipher = new byte[manifest.Length];
             var manifestTag = new byte[KeeperFormat.TagLength];

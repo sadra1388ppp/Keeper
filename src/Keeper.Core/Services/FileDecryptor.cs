@@ -61,6 +61,8 @@ public sealed class FileDecryptor
             var metadata = JsonSerializer.Deserialize<PackageMetadata>(manifest)
                 ?? throw new InvalidDataException("The Keeper package metadata is invalid.");
             KeeperFormat.ValidateOriginalFileName(metadata.OriginalFileName);
+            if (metadata.EntryType is not ("File" or "FolderArchive"))
+                throw new InvalidDataException("This Keeper package contains an unsupported entry type.");
 
             var outputPath = GetUniquePath(Path.Combine(outputDirectory, metadata.OriginalFileName));
             temporaryPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -141,7 +143,7 @@ public sealed class FileDecryptor
             File.Move(temporaryPath, outputPath);
             temporaryPath = null;
             progress?.Report(new TransferProgress(packageLength, packageLength, "Decrypted"));
-            return new DecryptionResult(metadata.OriginalFileName, outputPath, checked((long)totalLength));
+            return new DecryptionResult(metadata.OriginalFileName, outputPath, checked((long)totalLength), metadata.EntryType);
         }
         catch (CryptographicException ex)
         {
