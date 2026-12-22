@@ -1,0 +1,502 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Windows;
+using Keeper.Core.Models;
+using Keeper.Core.Services;
+using Keeper.Desktop.Models;
+using Keeper.Desktop.Services;
+using Microsoft.Win32;
+
+namespace Keeper.Desktop;
+
+public partial class MainWindow : Window
+{
+    private readonly FileEncryptor _encryptor = new();
+    private readonly FileDecryptor _decryptor = new();
+    private readonly LocalDataStore _dataStore = new();
+    private readonly ObservableCollection<string> _encryptFiles = [];
+    private readonly ObservableCollection<string> _decryptFiles = [];
+    private readonly ObservableCollection<EditSession> _sessions = [];
+    private readonly ObservableCollection<ActivityEntry> _history = [];
+    private readonly string _temporaryRoot;
+    private KeeperSettings _settings;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _settings = _dataStore.LoadSettings();
+        _temporaryRoot = _dataStore.TemporaryRoot;
+        TemporaryFileCleaner.CleanRoot(_temporaryRoot);
+
+        EncryptFilesList.ItemsSource = _encryptFiles;
+        DecryptFilesList.ItemsSource = _decryptFiles;
+        SessionsList.ItemsSource = _sessions;
+        ActivityGrid.ItemsSource = _history;
+
+        foreach (var item in _dataStore.LoadHistory().OrderByDescending(x => x.Timestamp))
+            _history.Add(item);
+
+        Directory.CreateDirectory(_settings.OutputFolder);
+        EncryptOutputFolder.Text = _settings.OutputFolder;
+        DecryptOutputFolder.Text = _settings.OutputFolder;
+        SettingsOutputFolder.Text = _settings.OutputFolder;
+        ApplyTheme();
+        RefreshDashboard();
+    }
+
+    private void Navigate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement element || element.Tag is null)
+            return;
+
+        var index = int.Parse(element.Tag.ToString()!);
+        MainTabs.SelectedIndex = index;
+        var page = index switch
+        {
+            0 => ("Dashboard", "A simple place to protect and access your files."),
+            1 => ("Encrypt files", "Turn any file into a protected .keeper package."),
+            2 => ("Decrypt & open", "Restore files or open them with another application."),
+            3 => ("Activity", "A private, local record of recent operations."),
+            _ => ("Settings", "Adjust Keeper for this computer.")
+        };
+        PageTitle.Text = page.Item1;
+        PageSubtitle.Text = page.Item2;
+    }
+
+    private void GoEncrypt_Click(object sender, RoutedEventArgs e) => NavigateTo(1);
+    private void GoDecrypt_Click(object sender, RoutedEventArgs e) => NavigateTo(2);
+
+    private void NavigateTo(int index)
+    {
+        MainTabs.SelectedIndex = index;
+        Navigate_Click(new Button { Tag = index }, new RoutedEventArgs());
+    }
+
+    private void AddEncryptFiles_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Choose files to encrypt", Multiselect = true, CheckFileExists = true };
+        if (dialog.ShowDialog(this) != true) return;
+
+        foreach (var file in dialog.FileNames)
+            if (!_encryptFiles.Contains(file, StringComparer.OrdinalIgnoreCase))
+                _encryptFiles.Add(file);
+    }
+
+    private void RemoveEncryptFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (EncryptFilesList.SelectedItem is string selected)
+            _encryptFiles.Remove(selected);
+    }
+
+    private void ClearEncryptFiles_Click(object sender, RoutedEventArgs e) => _encryptFiles.Clear();
+
+    private void AddDecryptFiles_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose Keeper packages",
+            Multiselect = true,
+            CheckFileExists = true,
+            Filter = "Keeper packages (*.keeper)|*.keeper|All files (*.*)|*.*"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        foreach (var file in dialog.FileNames)
+            if (!_decryptFiles.Contains(file, StringComparer.OrdinalIgnoreCase))
+                _decryptFiles.Add(file);
+    }
+
+    private void RemoveDecryptFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (DecryptFilesList.SelectedItem is string selected)
+            _decryptFiles.Remove(selected);
+    }
+
+    private void BrowseOutput_Click(object sender, RoutedEventArgs e) => ChooseFolder(EncryptOutputFolder);
+    private void BrowseDecryptOutput_Click(object sender, RoutedEventArgs e) => ChooseFolder(DecryptOutputFolder);
+    private void BrowseSettingsOutput_Click(object sender, RoutedEventArgs e) => ChooseFolder(SettingsOutputFolder);
+
+    private void ChooseFolder(System.Windows.Controls.TextBox target)
+    {
+        var dialog = new OpenFolderDialog { Title = "Choose output folder", InitialDirectory = Directory.Exists(target.Text) ? target.Text : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+        if (dialog.ShowDialog(this) == true)
+        {
+            target.Text = dialog.FolderName;
+            if (target == SettingsOutputFolder)
+            {
+                EncryptOutputFolder.Text = dialog.FolderName;
+                DecryptOutputFolder.Text = dialog.FolderName;
+            }
+        }
+    }
+
+    private async void Encrypt_Click(object sender, RoutedEventArgs e)
+    {
+        if (_encryptFiles.Count == 0)
+        {
+            ShowMessage("Choose at least one file to encrypt.");
+            return;
+        }
+
+        var password = EncryptPassword.Password;
+        if (string.IsNullOrWhiteSpace(password) || password != ConfirmPassword.Password)
+        {
+            ShowMessage("Enter a password and confirm that both fields match.");
+            return;
+        }
+
+        var outputFolder = string.IsNullOrWhiteSpace(EncryptOutputFolder.Text) ? _settings.OutputFolder : EncryptOutputFolder.Text;
+        Directory.CreateDirectory(outputFolder);
+        SetBusy(true);
+        var completed = 0;
+        var failures = new List<string>();
+
+        try
+        {
+            foreach (var source in _encryptFiles.ToList())
+            {
+                try
+                {
+                    var name = Path.GetFileNameWithoutExtension(source) + ".keeper";
+                    var destination = GetUniquePath(Path.Combine(outputFolder, name));
+                    var progress = new Progress<TransferProgress>(p =>
+                    {
+                        EncryptProgress.Value = p.Percent;
+                        StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
+                    });
+                    await _encryptor.EncryptAsync(source, destination, password, progress);
+                    AddHistory("Encrypt", Path.GetFileName(source), new FileInfo(source).Length, "Completed");
+                    completed++;
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(Path.GetFileName(source) + ": " + ex.Message);
+                    AddHistory("Encrypt", Path.GetFileName(source), File.Exists(source) ? new FileInfo(source).Length : 0, "Failed");
+                }
+            }
+
+            EncryptResultText.Text = completed + " file(s) encrypted." +
+                (failures.Count == 0 ? string.Empty : " Failed: " + string.Join(" | ", failures));
+            EncryptPassword.Clear();
+            ConfirmPassword.Clear();
+            SetStatus(failures.Count == 0 ? "Encryption completed." : "Encryption completed with errors.");
+        }
+        finally
+        {
+            SetBusy(false);
+            EncryptProgress.Value = 0;
+        }
+    }
+
+    private async void Decrypt_Click(object sender, RoutedEventArgs e)
+    {
+        if (_decryptFiles.Count == 0)
+        {
+            ShowMessage("Choose at least one .keeper package.");
+            return;
+        }
+
+        var password = DecryptPassword.Password;
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            ShowMessage("Enter the package password.");
+            return;
+        }
+
+        var outputFolder = string.IsNullOrWhiteSpace(DecryptOutputFolder.Text) ? _settings.OutputFolder : DecryptOutputFolder.Text;
+        Directory.CreateDirectory(outputFolder);
+        SetBusy(true);
+        var completed = 0;
+        var failures = new List<string>();
+
+        try
+        {
+            foreach (var package in _decryptFiles.ToList())
+            {
+                try
+                {
+                    var progress = new Progress<TransferProgress>(p =>
+                    {
+                        DecryptProgress.Value = p.Percent;
+                        StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
+                    });
+                    var result = await _decryptor.DecryptAsync(package, outputFolder, password, progress);
+                    AddHistory("Decrypt", result.OriginalFileName, result.Length, "Completed");
+                    completed++;
+                }
+                catch (Exception ex)
+                {
+                    failures.Add(Path.GetFileName(package) + ": " + ex.Message);
+                    AddHistory("Decrypt", Path.GetFileName(package), 0, "Failed");
+                }
+            }
+
+            DetectedFileTypeText.Text = completed + " package(s) decrypted." +
+                (failures.Count == 0 ? string.Empty : " Errors: " + string.Join(" | ", failures));
+            DecryptPassword.Clear();
+            SetStatus(failures.Count == 0 ? "Decryption completed." : "Decryption completed with errors.");
+        }
+        finally
+        {
+            SetBusy(false);
+            DecryptProgress.Value = 0;
+        }
+    }
+
+    private async void OpenDefault_Click(object sender, RoutedEventArgs e) => await OpenSelectedPackageAsync(string.Empty);
+    private async void OpenChooseApp_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose an application",
+            Filter = "Applications (*.exe)|*.exe|All files (*.*)|*.*",
+            CheckFileExists = true
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            _settings.SelectedApplicationPath = dialog.FileName;
+            await OpenSelectedPackageAsync(dialog.FileName);
+        }
+    }
+
+    private async Task OpenSelectedPackageAsync(string applicationPath)
+    {
+        if (DecryptFilesList.SelectedItem is not string package)
+        {
+            ShowMessage("Select one .keeper package first.");
+            return;
+        }
+
+        var password = DecryptPassword.Password;
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            ShowMessage("Enter the package password.");
+            return;
+        }
+
+        var workingDirectory = Path.Combine(_temporaryRoot, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(workingDirectory);
+        SetBusy(true);
+
+        try
+        {
+            var progress = new Progress<TransferProgress>(p =>
+            {
+                DecryptProgress.Value = p.Percent;
+                StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
+            });
+            var result = await _decryptor.DecryptAsync(package, workingDirectory, password, progress);
+            var appPath = string.IsNullOrWhiteSpace(applicationPath) ? _settings.SelectedApplicationPath : applicationPath;
+            ApplicationLauncher.Open(result.OutputPath, appPath);
+
+            var session = new EditSession
+            {
+                EncryptedPath = Path.GetFullPath(package),
+                TemporaryFilePath = result.OutputPath,
+                WorkingDirectory = workingDirectory,
+                OriginalFileName = result.OriginalFileName
+            };
+            _sessions.Add(session);
+            DetectedFileTypeText.Text = "Detected: " + FileTypeDetector.Describe(result.OriginalFileName) +
+                ". After closing the external application, select the session and finish editing.";
+            AddHistory("Open", result.OriginalFileName, result.Length, "Opened");
+            DecryptPassword.Clear();
+            RefreshDashboard();
+            SetStatus("Temporary working copy opened.");
+        }
+        catch (Exception ex)
+        {
+            TemporaryFileCleaner.TryDeleteDirectory(workingDirectory);
+            ShowMessage(ex.Message, "Unable to open package");
+            SetStatus("Open failed.");
+        }
+        finally
+        {
+            SetBusy(false);
+            DecryptProgress.Value = 0;
+        }
+    }
+
+    private async void FinishEditing_Click(object sender, RoutedEventArgs e)
+    {
+        if (SessionsList.SelectedItem is not EditSession session)
+        {
+            ShowMessage("Select an editing session first.");
+            return;
+        }
+
+        if (!File.Exists(session.TemporaryFilePath) || !File.Exists(session.EncryptedPath))
+        {
+            ShowMessage("The temporary file or original package is missing. The session cannot be updated.");
+            return;
+        }
+
+        var password = DecryptPassword.Password;
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            ShowMessage("Re-enter the original package password to encrypt the changes.");
+            return;
+        }
+
+        var replacementPath = session.EncryptedPath + "." + Guid.NewGuid().ToString("N") + ".replacement";
+        SetBusy(true);
+        try
+        {
+            var progress = new Progress<TransferProgress>(p =>
+            {
+                DecryptProgress.Value = p.Percent;
+                StatusText.Text = "Re-encrypting · " + p.Percent.ToString("0") + "%";
+            });
+            await _encryptor.EncryptAsync(session.TemporaryFilePath, replacementPath, password, progress);
+            File.Replace(replacementPath, session.EncryptedPath, null);
+            TemporaryFileCleaner.TryDeleteDirectory(session.WorkingDirectory);
+            _sessions.Remove(session);
+            AddHistory("Update", session.OriginalFileName, new FileInfo(session.EncryptedPath).Length, "Completed");
+            DecryptPassword.Clear();
+            DetectedFileTypeText.Text = "The edited document has been encrypted and the original package updated.";
+            SetStatus("Changes encrypted.");
+            RefreshDashboard();
+        }
+        catch (Exception ex)
+        {
+            try { if (File.Exists(replacementPath)) File.Delete(replacementPath); } catch { }
+            ShowMessage("The original encrypted package was not replaced. " + ex.Message, "Update failed");
+            SetStatus("Update failed.");
+        }
+        finally
+        {
+            SetBusy(false);
+            DecryptProgress.Value = 0;
+        }
+    }
+
+    private void BrowseApp_Click(object sender, RoutedEventArgs e) { }
+
+    private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.IsDarkTheme = !_settings.IsDarkTheme;
+        ApplyTheme();
+        _dataStore.SaveSettings(_settings);
+        SetStatus(_settings.IsDarkTheme ? "Dark theme enabled." : "Light theme enabled.");
+    }
+
+    private void SaveSettings_Click(object sender, RoutedEventArgs e)
+    {
+        var folder = SettingsOutputFolder.Text;
+        if (string.IsNullOrWhiteSpace(folder))
+        {
+            ShowMessage("Choose a valid output folder.");
+            return;
+        }
+
+        Directory.CreateDirectory(folder);
+        _settings.OutputFolder = folder;
+        EncryptOutputFolder.Text = folder;
+        DecryptOutputFolder.Text = folder;
+        _dataStore.SaveSettings(_settings);
+        SetStatus("Settings saved.");
+    }
+
+    private void ClearHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, "Clear the local activity history?", "Keeper", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
+
+        _history.Clear();
+        _dataStore.SaveHistory(_history);
+        RefreshDashboard();
+        SetStatus("History cleared.");
+    }
+
+    private void AddHistory(string operation, string fileName, long size, string status)
+    {
+        _history.Insert(0, new ActivityEntry
+        {
+            Timestamp = DateTime.Now,
+            Operation = operation,
+            FileName = fileName,
+            SizeBytes = size,
+            Status = status
+        });
+        while (_history.Count > 250)
+            _history.RemoveAt(_history.Count - 1);
+        _dataStore.SaveHistory(_history);
+        RefreshDashboard();
+    }
+
+    private void ApplyTheme()
+    {
+        if (_settings.IsDarkTheme)
+        {
+            SetBrush("AppBackground", "#0B1220");
+            SetBrush("PanelBackground", "#111B2D");
+            SetBrush("CardBackground", "#17243A");
+            SetBrush("InputBackground", "#0E192B");
+            SetBrush("TextPrimary", "#EDF3FA");
+            SetBrush("TextMuted", "#96A7BD");
+            SetBrush("AccentBrush", "#55D6BD");
+            SetBrush("LineBrush", "#293A52");
+            ThemeButton.Content = "Switch to light theme";
+        }
+        else
+        {
+            SetBrush("AppBackground", "#F2F5F9");
+            SetBrush("PanelBackground", "#E6ECF3");
+            SetBrush("CardBackground", "#FFFFFF");
+            SetBrush("InputBackground", "#F7F9FC");
+            SetBrush("TextPrimary", "#172338");
+            SetBrush("TextMuted", "#607086");
+            SetBrush("AccentBrush", "#168F7D");
+            SetBrush("LineBrush", "#D5DEE8");
+            ThemeButton.Content = "Switch to dark theme";
+        }
+    }
+
+    private static void SetBrush(string key, string color)
+    {
+        Application.Current.Resources[key] = new System.Windows.Media.SolidColorBrush(
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+    }
+
+    private void RefreshDashboard()
+    {
+        EncryptedCountText.Text = _history.Count(x => x.Operation == "Encrypt" && x.Status == "Completed").ToString();
+        OperationsCountText.Text = _history.Count.ToString();
+        SessionsCountText.Text = _sessions.Count.ToString();
+    }
+
+    private static string GetUniquePath(string path)
+    {
+        if (!File.Exists(path)) return path;
+        var directory = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var extension = Path.GetExtension(path);
+        for (var i = 1; i < 10_000; i++)
+        {
+            var candidate = Path.Combine(directory, name + " (" + i + ")" + extension);
+            if (!File.Exists(candidate)) return candidate;
+        }
+        throw new IOException("A unique output name could not be created.");
+    }
+
+    private void SetBusy(bool busy)
+    {
+        EncryptButton.IsEnabled = !busy;
+        Mouse.OverrideCursor = busy ? System.Windows.Input.Cursors.Wait : null;
+    }
+
+    private void SetStatus(string message) => StatusText.Text = message;
+
+    private void ShowMessage(string message, string title = "Keeper")
+    {
+        MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        _dataStore.SaveSettings(_settings);
+        _dataStore.SaveHistory(_history);
+        TemporaryFileCleaner.CleanRoot(_temporaryRoot);
+    }
+}

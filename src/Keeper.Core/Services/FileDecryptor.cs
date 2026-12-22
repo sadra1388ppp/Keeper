@@ -43,12 +43,12 @@ public sealed class FileDecryptor
             if (manifestLength == 0 || manifestLength > KeeperFormat.ManifestLimit)
                 throw new InvalidDataException("The Keeper package metadata is invalid.");
 
-            var manifestCipher = new byte[manifestLength];
+            var manifestCipher = new byte[checked((int)manifestLength)];
             var manifestTag = new byte[KeeperFormat.TagLength];
             await KeeperFormat.ReadExactlyAsync(input, manifestCipher, cancellationToken);
             await KeeperFormat.ReadExactlyAsync(input, manifestTag, cancellationToken);
 
-            var manifest = new byte[manifestLength];
+            var manifest = new byte[checked((int)manifestLength)];
             aes.Decrypt(
                 KeeperFormat.CreateNonce(header.NoncePrefix, 0),
                 manifestCipher,
@@ -66,7 +66,6 @@ public sealed class FileDecryptor
                 temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
                 KeeperFormat.ChunkSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-            var cipherBuffer = new byte[KeeperFormat.ChunkSize];
             var plainBuffer = new byte[KeeperFormat.ChunkSize];
             var tag = new byte[KeeperFormat.TagLength];
             uint chunkCount = 0;
@@ -109,13 +108,10 @@ public sealed class FileDecryptor
 
                 var sequence = chunkCount + 1;
                 var length = checked((int)recordLength);
-                await KeeperFormat.ReadExactlyAsync(input, cipherBuffer.AsMemory(0, length).ToArray(), cancellationToken);
-                // Read into the working buffer without allocating a second long-lived chunk buffer.
                 var encryptedChunk = new byte[length];
-                // The preceding exact read deliberately uses a temporary array; copy is bounded by the 1 MiB chunk limit.
-                encryptedChunk = encryptedChunk.Length == length ? encryptedChunk : new byte[length];
-                // Re-read is not possible here; fill the actual buffer directly from the stream.
-                // This branch is replaced by the direct read below in the final implementation.
+                await KeeperFormat.ReadExactlyAsync(input, encryptedChunk, cancellationToken);
+                await KeeperFormat.ReadExactlyAsync(input, tag, cancellationToken);
+
                 aes.Decrypt(
                     KeeperFormat.CreateNonce(header.NoncePrefix, sequence),
                     encryptedChunk,

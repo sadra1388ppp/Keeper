@@ -1,0 +1,304 @@
+<Window x:Class="Keeper.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Keeper" Height="820" Width="1240" MinHeight="700" MinWidth="1000"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource TextPrimary}"
+        Closing="Window_Closing">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="224"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="{DynamicResource PanelBackground}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+            <Grid Margin="18">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="104"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="80"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel>
+                    <Border Width="42" Height="42" CornerRadius="13" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Left">
+                        <TextBlock Text="K" FontSize="26" FontWeight="Bold" Foreground="#071A1A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="KEEPER" FontSize="23" FontWeight="Bold" Margin="0,10,0,0" CharacterSpacing="120"/>
+                    <TextBlock Text="PRIVATE FILE PROTECTION" FontSize="9" Foreground="{DynamicResource TextMuted}" Margin="1,2,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="0,18,0,0">
+                    <Button Style="{StaticResource NavigationButton}" Tag="0" Click="Navigate_Click" Content="⌂   Dashboard"/>
+                    <Button Style="{StaticResource NavigationButton}" Tag="1" Click="Navigate_Click" Content="↗   Encrypt files"/>
+                    <Button Style="{StaticResource NavigationButton}" Tag="2" Click="Navigate_Click" Content="↙   Decrypt &amp; open"/>
+                    <Button Style="{StaticResource NavigationButton}" Tag="3" Click="Navigate_Click" Content="▤   Activity"/>
+                    <Button Style="{StaticResource NavigationButton}" Tag="4" Click="Navigate_Click" Content="⚙   Settings"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="2" VerticalAlignment="Bottom">
+                    <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,0,0,12"/>
+                    <TextBlock Text="KEEPER  ·  VERSION 1.0" Foreground="{DynamicResource TextMuted}" FontSize="10"/>
+                    <TextBlock Text="Your files stay yours." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" Margin="30,22,30,26">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="70"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="PageTitle" Text="Dashboard" FontSize="25" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PageSubtitle" Text="A simple place to protect and access your files." Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="14" Background="{DynamicResource CardBackground}" Padding="12,7">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock x:Name="StatusText" Text="Ready" FontSize="11" Foreground="{DynamicResource TextMuted}"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <TabControl x:Name="MainTabs" Grid.Row="1" Background="Transparent" BorderThickness="0">
+                <TabControl.Template>
+                    <ControlTemplate TargetType="{x:Type TabControl}">
+                        <ContentPresenter ContentSource="SelectedContent"/>
+                    </ControlTemplate>
+                </TabControl.Template>
+
+                <TabItem>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="18" Padding="28" Margin="0,8,0,18">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="240"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Your files. Your control." FontSize="30" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Encrypt any file format into a protected .keeper package." Foreground="{DynamicResource TextMuted}" FontSize="14" Margin="0,10,0,18"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Encrypt a file" Click="GoEncrypt_Click"/>
+                                            <Button Content="Open a package" Style="{StaticResource SecondaryButton}" Click="GoDecrypt_Click"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Background="#203D4C" CornerRadius="18" Padding="24" HorizontalAlignment="Right">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock Text="◇" FontSize="64" Foreground="#55D6BD" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="AES-256-GCM" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="Authenticated encryption" FontSize="10" Foreground="#B4C7D6" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <TextBlock Text="Quick overview" FontSize="17" FontWeight="SemiBold" Margin="2,2,0,12"/>
+                            <UniformGrid Columns="3" Margin="0,0,0,18">
+                                <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="18" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="ENCRYPTED FILES" Foreground="{DynamicResource TextMuted}" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="EncryptedCountText" Text="—" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Completed in this history" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="18" Margin="5,0,5,0">
+                                    <StackPanel>
+                                        <TextBlock Text="RECENT OPERATIONS" Foreground="{DynamicResource TextMuted}" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="OperationsCountText" Text="—" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Stored locally on this PC" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="18" Margin="10,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="OPEN EDIT SESSIONS" Foreground="{DynamicResource TextMuted}" FontSize="10" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="SessionsCountText" Text="0" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                                        <TextBlock Text="Temporary working copies" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
+                                    </StackPanel>
+                                </Border>
+                            </UniformGrid>
+
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="20">
+                                <StackPanel>
+                                    <TextBlock Text="How Keeper works" FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Text="1. Select any file.  2. Choose a password.  3. Keeper creates a .keeper package.  4. Decrypt it whenever you need the original file." TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="22" Margin="0,8,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Choose files" FontSize="17" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Any file type is supported. Each selected file becomes its own .keeper package." Foreground="{DynamicResource TextMuted}" Margin="0,5,0,12" TextWrapping="Wrap"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="＋  Add files" Click="AddEncryptFiles_Click"/>
+                                        <Button Content="Remove selected" Style="{StaticResource SecondaryButton}" Click="RemoveEncryptFile_Click"/>
+                                        <Button Content="Clear list" Style="{StaticResource SecondaryButton}" Click="ClearEncryptFiles_Click"/>
+                                    </StackPanel>
+                                    <ListBox x:Name="EncryptFilesList" Height="145" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="22">
+                                <StackPanel>
+                                    <TextBlock Text="Encryption settings" FontSize="17" FontWeight="SemiBold"/>
+                                    <Grid Margin="0,8,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                            <TextBlock Text="Password" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
+                                            <PasswordBox x:Name="EncryptPassword" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                            <TextBlock Text="Confirm password" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
+                                            <PasswordBox x:Name="ConfirmPassword"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="Output folder" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,8,0,0"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="EncryptOutputFolder" IsReadOnly="True"/>
+                                        <Button Grid.Column="1" Content="Browse" Style="{StaticResource SecondaryButton}" Click="BrowseOutput_Click" Margin="8,5,0,5"/>
+                                    </Grid>
+                                    <ProgressBar x:Name="EncryptProgress" Height="7" Minimum="0" Maximum="100" Margin="0,12,0,12"/>
+                                    <Button x:Name="EncryptButton" Content="Encrypt selected files" Click="Encrypt_Click" HorizontalAlignment="Left" MinWidth="190"/>
+                                    <TextBlock x:Name="EncryptResultText" Text="" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Grid Margin="0,8,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.2*"/>
+                                    <ColumnDefinition Width="0.8*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="20" Margin="0,0,8,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Open a .keeper package" FontSize="17" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Select one or more packages to decrypt, or open one in its original application." Foreground="{DynamicResource TextMuted}" Margin="0,5,0,12" TextWrapping="Wrap"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="＋  Add packages" Click="AddDecryptFiles_Click"/>
+                                            <Button Content="Remove" Style="{StaticResource SecondaryButton}" Click="RemoveDecryptFile_Click"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="DecryptFilesList" Height="140" Margin="0,12,0,10"/>
+                                        <TextBlock Text="Package password" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
+                                        <PasswordBox x:Name="DecryptPassword"/>
+                                        <TextBlock Text="Output folder for normal decryption" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,8,0,0"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="DecryptOutputFolder" IsReadOnly="True"/>
+                                            <Button Grid.Column="1" Content="Browse" Style="{StaticResource SecondaryButton}" Click="BrowseDecryptOutput_Click" Margin="8,5,0,5"/>
+                                        </Grid>
+                                        <ProgressBar x:Name="DecryptProgress" Height="7" Minimum="0" Maximum="100" Margin="0,10,0,12"/>
+                                        <WrapPanel>
+                                            <Button Content="Decrypt &amp; save" Click="Decrypt_Click"/>
+                                            <Button Content="Open with default app" Style="{StaticResource SecondaryButton}" Click="OpenDefault_Click"/>
+                                            <Button Content="Choose app..." Style="{StaticResource SecondaryButton}" Click="OpenChooseApp_Click"/>
+                                        </WrapPanel>
+                                        <TextBlock x:Name="DetectedFileTypeText" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="20" Margin="8,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Editing sessions" FontSize="17" FontWeight="SemiBold"/>
+                                        <TextBlock Text="After closing the external application, finish the session to encrypt your changes again." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,5,0,12" TextWrapping="Wrap"/>
+                                        <ListBox x:Name="SessionsList" Height="230"/>
+                                        <TextBlock Text="Re-enter the package password to save your edits." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,14,0,0" TextWrapping="Wrap"/>
+                                        <Button Content="Finish editing &amp; re-encrypt" Click="FinishEditing_Click" Margin="0,12,0,0" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="Keeper cannot control temporary copies made by Word or other external apps." Foreground="{DynamicResource TextMuted}" FontSize="10" Margin="0,13,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="14" Padding="16">
+                                <TextBlock Text="Opening a package creates a temporary plaintext working copy. Finish the editing session after closing the external app. Keeper removes its own temporary copy when the session is finished or the app exits, where Windows allows it." Foreground="{DynamicResource TextMuted}" FontSize="11" TextWrapping="Wrap"/>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <TabItem>
+                    <Border Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="20" Margin="0,8,0,0">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                                <TextBlock Text="Local activity" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock Text="Only operation details are stored. Passwords and encryption keys are never written to the history." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,5,0,0"/>
+                                <Button Content="Clear history" Style="{StaticResource SecondaryButton}" Click="ClearHistory_Click" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                            </StackPanel>
+                            <DataGrid x:Name="ActivityGrid" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                      Background="{DynamicResource CardBackground}" Foreground="{DynamicResource TextPrimary}"
+                                      RowBackground="{DynamicResource CardBackground}" AlternatingRowBackground="{DynamicResource PanelBackground}"
+                                      BorderBrush="{DynamicResource LineBrush}" GridLinesVisibility="Horizontal" HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Date" Binding="{Binding TimestampText}" Width="150"/>
+                                    <DataGridTextColumn Header="Operation" Binding="{Binding Operation}" Width="130"/>
+                                    <DataGridTextColumn Header="File" Binding="{Binding FileName}" Width="*"/>
+                                    <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="100"/>
+                                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="110"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </TabItem>
+
+                <TabItem>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="24" Margin="0,8,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Appearance" FontSize="17" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Choose the look that works best for you." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,5,0,12"/>
+                                    <Button x:Name="ThemeButton" Content="Switch to light theme" Click="ToggleTheme_Click" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="24" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Default output folder" FontSize="17" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Used when saving decrypted files and new encrypted packages." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,5,0,8"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="SettingsOutputFolder" IsReadOnly="True"/>
+                                        <Button Grid.Column="1" Content="Browse" Style="{StaticResource SecondaryButton}" Click="BrowseSettingsOutput_Click" Margin="8,5,0,5"/>
+                                    </Grid>
+                                    <Button Content="Save settings" Click="SaveSettings_Click" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="24">
+                                <StackPanel>
+                                    <TextBlock Text="About Keeper security" FontSize="17" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Keeper v1 uses chunked AES-256-GCM and PBKDF2-HMAC-SHA256. File contents and original file names are authenticated. Keep a safe copy of your password: losing it means the file cannot be recovered." Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    <TextBlock Text="When a file is opened in Word or another external application, a temporary plaintext file is created. External applications and Windows may create additional copies that Keeper cannot remove." Foreground="{DynamicResource TextMuted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </Grid>
+</Window>
