@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Keeper.Core</RootNamespace>
+    <AssemblyName>Keeper.Core</AssemblyName>
+  </PropertyGroup>
+</Project>
