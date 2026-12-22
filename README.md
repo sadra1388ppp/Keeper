@@ -5,6 +5,7 @@ Keeper is a Windows desktop application for encrypting files into the custom `.k
 ## Version 1 scope
 
 - Encrypt any file format independently into a `.keeper` package.
+- Encrypt folders as authenticated ZIP archives inside a single `.keeper` package, then restore them as folders.
 - Decrypt packages with the correct password.
 - Chunked AES-256-GCM encryption with authenticated metadata and a verified end-of-file record.
 - PBKDF2-HMAC-SHA256 password-based key derivation.

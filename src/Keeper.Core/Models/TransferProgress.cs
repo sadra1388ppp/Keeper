@@ -7,4 +7,4 @@ public sealed record TransferProgress(long BytesProcessed, long TotalBytes, stri
         : Math.Clamp((double)BytesProcessed / TotalBytes * 100d, 0d, 100d);
 }
 
-public sealed record DecryptionResult(string OriginalFileName, string OutputPath, long Length, string EntryType);
+public sealed record DecryptionResult(string OriginalFileName, string OutputPath, long Length);

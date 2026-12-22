@@ -117,6 +117,36 @@ public sealed class FileEncryptionTests : IDisposable
     }
 
     [Fact]
+    public async Task FolderRoundTrip_PreservesNestedFileNamesAndContents()
+    {
+        var sourceFolder = Path.Combine(_root, "Project Files");
+        var nestedFolder = Path.Combine(sourceFolder, "Assets", "Images");
+        Directory.CreateDirectory(nestedFolder);
+        await File.WriteAllTextAsync(Path.Combine(sourceFolder, "readme.txt"), "folder root file");
+        await File.WriteAllBytesAsync(Path.Combine(nestedFolder, "picture.bin"), RandomNumberGenerator.GetBytes(128_000));
+
+        var package = Path.Combine(_root, "Project Files.keeper");
+        var encrypted = new FolderEncryptor();
+        var decrypted = new FileDecryptor();
+        var extractor = new FolderDecryptor();
+
+        var encryptionResult = await encrypted.EncryptFolderAsync(sourceFolder, package, "folder password");
+        Assert.Equal("Project Files", encryptionResult.FolderName);
+
+        var archiveResult = await decrypted.DecryptAsync(package, Path.Combine(_root, "archive-output"), "folder password");
+        Assert.Equal("FolderArchive", archiveResult.EntryType);
+        Assert.Equal("Project Files.zip", archiveResult.OriginalFileName);
+
+        var extractionResult = extractor.ExtractArchive(archiveResult.OutputPath, Path.Combine(_root, "folder-output"));
+        Assert.Equal("Project Files", extractionResult.FolderName);
+        Assert.Equal("folder root file", await File.ReadAllTextAsync(Path.Combine(extractionResult.OutputDirectory, "readme.txt")));
+        Assert.Equal(
+            await File.ReadAllBytesAsync(Path.Combine(nestedFolder, "picture.bin")),
+            await File.ReadAllBytesAsync(Path.Combine(extractionResult.OutputDirectory, "Assets", "Images", "picture.bin")));
+        Assert.False(File.Exists(archiveResult.OutputPath));
+    }
+
+    [Fact]
     public async Task CancelledEncryption_LeavesNoPartialPackage()
     {
         var source = Path.Combine(_root, "cancel-source.bin");

@@ -13,8 +13,11 @@ public partial class MainWindow : Window
 {
     private readonly FileEncryptor _encryptor = new();
     private readonly FileDecryptor _decryptor = new();
+    private readonly FolderEncryptor _folderEncryptor = new();
+    private readonly FolderDecryptor _folderDecryptor = new();
     private readonly LocalDataStore _dataStore = new();
     private readonly ObservableCollection<string> _encryptFiles = [];
+    private readonly ObservableCollection<string> _encryptFolders = [];
     private readonly ObservableCollection<string> _decryptFiles = [];
     private readonly ObservableCollection<EditSession> _sessions = [];
     private readonly ObservableCollection<ActivityEntry> _history = [];
@@ -31,6 +34,7 @@ public partial class MainWindow : Window
         TemporaryFileCleaner.CleanRoot(_temporaryRoot);
 
         EncryptFilesList.ItemsSource = _encryptFiles;
+        EncryptFoldersList.ItemsSource = _encryptFolders;
         DecryptFilesList.ItemsSource = _decryptFiles;
         SessionsList.ItemsSource = _sessions;
         ActivityGrid.ItemsSource = _history;
@@ -115,6 +119,35 @@ public partial class MainWindow : Window
 
     private void ClearEncryptFiles_Click(object sender, RoutedEventArgs e) => _encryptFiles.Clear();
 
+    private void AddEncryptFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Choose a folder to encrypt",
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+        };
+        if (dialog.ShowDialog(this) == true &&
+            !_encryptFolders.Contains(dialog.FolderName, StringComparer.OrdinalIgnoreCase))
+        {
+            _encryptFolders.Add(dialog.FolderName);
+        }
+    }
+
+    private void RemoveEncryptFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (EncryptFoldersList.SelectedItem is string selected)
+            _encryptFolders.Remove(selected);
+    }
+
+    private void EncryptFolders_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
+        foreach (var path in paths.Where(Directory.Exists))
+            if (!_encryptFolders.Contains(path, StringComparer.OrdinalIgnoreCase))
+                _encryptFolders.Add(path);
+        SetStatus("Dropped folders added to the encryption list.");
+    }
+
     private void GeneratePassword_Click(object sender, RoutedEventArgs e)
     {
         var password = PasswordTools.Generate();
@@ -173,9 +206,9 @@ public partial class MainWindow : Window
 
     private async void Encrypt_Click(object sender, RoutedEventArgs e)
     {
-        if (_encryptFiles.Count == 0)
+        if (_encryptFiles.Count == 0 && _encryptFolders.Count == 0)
         {
-            ShowMessage("Choose at least one file to encrypt.");
+            ShowMessage("Choose at least one file or folder to encrypt.");
             return;
         }
 
@@ -225,7 +258,40 @@ public partial class MainWindow : Window
                 }
             }
 
-            EncryptResultText.Text = completed + " file(s) encrypted." +
+            if (!cancelled && !operation.IsCancellationRequested)
+            {
+                foreach (var sourceFolder in _encryptFolders.ToList())
+                {
+                    try
+                    {
+                        operation.Token.ThrowIfCancellationRequested();
+                        StatusText.Text = "Preparing folder archive...";
+                        var folderName = new DirectoryInfo(sourceFolder).Name;
+                        var destination = GetUniquePath(Path.Combine(outputFolder, folderName + ".keeper"));
+                        var progress = new Progress<TransferProgress>(p =>
+                        {
+                            EncryptProgress.Value = p.Percent;
+                            StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
+                        });
+                        var result = await _folderEncryptor.EncryptFolderAsync(
+                            sourceFolder, destination, password, progress, operation.Token);
+                        AddHistory("Encrypt folder", result.FolderName, result.OriginalSizeBytes, "Completed");
+                        completed++;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        cancelled = true;
+                        break;
+                    }
+                    catch (Exception ex)
+                    {
+                        failures.Add(Path.GetFileName(sourceFolder) + ": " + ex.Message);
+                        AddHistory("Encrypt folder", Path.GetFileName(sourceFolder), 0, "Failed");
+                    }
+                }
+            }
+
+            EncryptResultText.Text = completed + " item(s) encrypted." +
                 (cancelled || operation.IsCancellationRequested ? " Operation cancelled." : string.Empty) +
                 (failures.Count == 0 ? string.Empty : " Failed: " + string.Join(" | ", failures));
             EncryptPassword.Clear();
@@ -278,7 +344,15 @@ public partial class MainWindow : Window
                         StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
                     });
                     var result = await _decryptor.DecryptAsync(package, outputFolder, password, progress, operation.Token);
-                    AddHistory("Decrypt", result.OriginalFileName, result.Length, "Completed");
+                    if (result.EntryType == "FolderArchive")
+                    {
+                        var folderResult = _folderDecryptor.ExtractArchive(result.OutputPath, outputFolder);
+                        AddHistory("Decrypt folder", folderResult.FolderName, folderResult.ArchiveSizeBytes, "Completed");
+                    }
+                    else
+                    {
+                        AddHistory("Decrypt", result.OriginalFileName, result.Length, "Completed");
+                    }
                     completed++;
                 }
                 catch (OperationCanceledException)
@@ -349,6 +423,8 @@ public partial class MainWindow : Window
                 StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
             });
             var result = await _decryptor.DecryptAsync(package, workingDirectory, password, progress);
+            if (result.EntryType == "FolderArchive")
+                throw new InvalidOperationException("This package contains a folder. Use Decrypt & Save to restore the folder safely.");
             ApplicationLauncher.Open(result.OutputPath, applicationPath);
 
             var session = new EditSession

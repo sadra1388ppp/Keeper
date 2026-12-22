@@ -147,7 +147,14 @@
                                         <Button Content="Remove selected" Style="{StaticResource SecondaryButton}" Click="RemoveEncryptFile_Click"/>
                                         <Button Content="Clear list" Style="{StaticResource SecondaryButton}" Click="ClearEncryptFiles_Click"/>
                                     </StackPanel>
-                                    <ListBox x:Name="EncryptFilesList" Height="145" Margin="0,12,0,0" AllowDrop="True" PreviewDragOver="FilesList_DragOver" Drop="EncryptFiles_Drop"/>
+                                    <ListBox x:Name="EncryptFilesList" Height="115" Margin="0,12,0,0" AllowDrop="True" PreviewDragOver="FilesList_DragOver" Drop="EncryptFiles_Drop"/>
+                                    <TextBlock Text="Choose folders" FontSize="15" FontWeight="SemiBold" Margin="0,18,0,0"/>
+                                    <TextBlock Text="A folder is stored as one .keeper package and restored as a folder when decrypted." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,4,0,8" TextWrapping="Wrap"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="＋  Add folder" Click="AddEncryptFolder_Click"/>
+                                        <Button Content="Remove selected" Style="{StaticResource SecondaryButton}" Click="RemoveEncryptFolder_Click"/>
+                                    </StackPanel>
+                                    <ListBox x:Name="EncryptFoldersList" Height="100" Margin="0,10,0,0" AllowDrop="True" PreviewDragOver="FilesList_DragOver" Drop="EncryptFolders_Drop"/>
                                 </StackPanel>
                             </Border>
 
