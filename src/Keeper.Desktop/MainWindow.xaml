@@ -55,12 +55,15 @@
                     <TextBlock x:Name="PageTitle" Text="Dashboard" FontSize="25" FontWeight="SemiBold"/>
                     <TextBlock x:Name="PageSubtitle" Text="A simple place to protect and access your files." Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,3,0,0"/>
                 </StackPanel>
-                <Border HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="14" Background="{DynamicResource CardBackground}" Padding="12,7">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="StatusText" Text="Ready" FontSize="11" Foreground="{DynamicResource TextMuted}"/>
-                    </StackPanel>
-                </Border>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="CancelOperationButton" Content="Cancel operation" Style="{StaticResource SecondaryButton}" Click="CancelOperation_Click" Visibility="Collapsed" IsEnabled="False" Margin="0,0,10,0"/>
+                    <Border CornerRadius="14" Background="{DynamicResource CardBackground}" Padding="12,7">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="StatusText" Text="Ready" FontSize="11" Foreground="{DynamicResource TextMuted}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
             </Grid>
 
             <TabControl x:Name="MainTabs" Grid.Row="1" Background="Transparent" BorderThickness="0">
@@ -144,7 +147,7 @@
                                         <Button Content="Remove selected" Style="{StaticResource SecondaryButton}" Click="RemoveEncryptFile_Click"/>
                                         <Button Content="Clear list" Style="{StaticResource SecondaryButton}" Click="ClearEncryptFiles_Click"/>
                                     </StackPanel>
-                                    <ListBox x:Name="EncryptFilesList" Height="145" Margin="0,12,0,0"/>
+                                    <ListBox x:Name="EncryptFilesList" Height="145" Margin="0,12,0,0" AllowDrop="True" PreviewDragOver="FilesList_DragOver" Drop="EncryptFiles_Drop"/>
                                 </StackPanel>
                             </Border>
 
@@ -203,7 +206,7 @@
                                             <Button Content="＋  Add packages" Click="AddDecryptFiles_Click"/>
                                             <Button Content="Remove" Style="{StaticResource SecondaryButton}" Click="RemoveDecryptFile_Click"/>
                                         </StackPanel>
-                                        <ListBox x:Name="DecryptFilesList" Height="140" Margin="0,12,0,10"/>
+                                        <ListBox x:Name="DecryptFilesList" Height="140" Margin="0,12,0,10" AllowDrop="True" PreviewDragOver="FilesList_DragOver" Drop="DecryptFiles_Drop"/>
                                         <TextBlock Text="Package password" Foreground="{DynamicResource TextMuted}" FontSize="11"/>
                                         <PasswordBox x:Name="DecryptPassword"/>
                                         <TextBlock Text="Output folder for normal decryption" Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,8,0,0"/>

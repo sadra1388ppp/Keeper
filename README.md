@@ -27,6 +27,7 @@ Open `Keeper.sln` on Windows with the .NET 8 SDK and build the solution.
 dotnet restore .\Keeper.sln
 dotnet build .\Keeper.sln -c Release
 dotnet test .\Keeper.sln -c Release
+dotnet run --project .\src\Keeper.Desktop\Keeper.Desktop.csproj
 ```
 
 The WPF application targets `net8.0-windows`.

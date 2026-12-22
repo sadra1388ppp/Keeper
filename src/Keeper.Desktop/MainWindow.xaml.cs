@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<EditSession> _sessions = [];
     private readonly ObservableCollection<ActivityEntry> _history = [];
     private readonly string _temporaryRoot;
+    private CancellationTokenSource? _activeOperation;
     private KeeperSettings _settings;
 
     public MainWindow()
@@ -86,6 +87,30 @@ public partial class MainWindow : Window
     {
         if (EncryptFilesList.SelectedItem is string selected)
             _encryptFiles.Remove(selected);
+    }
+
+    private void FilesList_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void EncryptFiles_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+        foreach (var file in files.Where(File.Exists))
+            if (!_encryptFiles.Contains(file, StringComparer.OrdinalIgnoreCase))
+                _encryptFiles.Add(file);
+        SetStatus("Dropped files added to the encryption list.");
+    }
+
+    private void DecryptFiles_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+        foreach (var file in files.Where(File.Exists).Where(x => string.Equals(Path.GetExtension(x), ".keeper", StringComparison.OrdinalIgnoreCase)))
+            if (!_decryptFiles.Contains(file, StringComparer.OrdinalIgnoreCase))
+                _decryptFiles.Add(file);
+        SetStatus("Keeper packages added to the decryption list.");
     }
 
     private void ClearEncryptFiles_Click(object sender, RoutedEventArgs e) => _encryptFiles.Clear();
@@ -163,9 +188,12 @@ public partial class MainWindow : Window
 
         var outputFolder = string.IsNullOrWhiteSpace(EncryptOutputFolder.Text) ? _settings.OutputFolder : EncryptOutputFolder.Text;
         Directory.CreateDirectory(outputFolder);
+        var operation = new CancellationTokenSource();
+        _activeOperation = operation;
         SetBusy(true);
         var completed = 0;
         var failures = new List<string>();
+        var cancelled = false;
 
         try
         {
@@ -173,6 +201,7 @@ public partial class MainWindow : Window
             {
                 try
                 {
+                    operation.Token.ThrowIfCancellationRequested();
                     var name = Path.GetFileNameWithoutExtension(source) + ".keeper";
                     var destination = GetUniquePath(Path.Combine(outputFolder, name));
                     var progress = new Progress<TransferProgress>(p =>
@@ -180,9 +209,14 @@ public partial class MainWindow : Window
                         EncryptProgress.Value = p.Percent;
                         StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
                     });
-                    await _encryptor.EncryptAsync(source, destination, password, progress);
+                    await _encryptor.EncryptAsync(source, destination, password, progress, operation.Token);
                     AddHistory("Encrypt", Path.GetFileName(source), new FileInfo(source).Length, "Completed");
                     completed++;
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled = true;
+                    break;
                 }
                 catch (Exception ex)
                 {
@@ -192,13 +226,16 @@ public partial class MainWindow : Window
             }
 
             EncryptResultText.Text = completed + " file(s) encrypted." +
+                (cancelled || operation.IsCancellationRequested ? " Operation cancelled." : string.Empty) +
                 (failures.Count == 0 ? string.Empty : " Failed: " + string.Join(" | ", failures));
             EncryptPassword.Clear();
             ConfirmPassword.Clear();
-            SetStatus(failures.Count == 0 ? "Encryption completed." : "Encryption completed with errors.");
+            SetStatus(cancelled || operation.IsCancellationRequested ? "Encryption cancelled." : failures.Count == 0 ? "Encryption completed." : "Encryption completed with errors.");
         }
         finally
         {
+            _activeOperation = null;
+            operation.Dispose();
             SetBusy(false);
             EncryptProgress.Value = 0;
         }
@@ -221,9 +258,12 @@ public partial class MainWindow : Window
 
         var outputFolder = string.IsNullOrWhiteSpace(DecryptOutputFolder.Text) ? _settings.OutputFolder : DecryptOutputFolder.Text;
         Directory.CreateDirectory(outputFolder);
+        var operation = new CancellationTokenSource();
+        _activeOperation = operation;
         SetBusy(true);
         var completed = 0;
         var failures = new List<string>();
+        var cancelled = false;
 
         try
         {
@@ -231,14 +271,20 @@ public partial class MainWindow : Window
             {
                 try
                 {
+                    operation.Token.ThrowIfCancellationRequested();
                     var progress = new Progress<TransferProgress>(p =>
                     {
                         DecryptProgress.Value = p.Percent;
                         StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
                     });
-                    var result = await _decryptor.DecryptAsync(package, outputFolder, password, progress);
+                    var result = await _decryptor.DecryptAsync(package, outputFolder, password, progress, operation.Token);
                     AddHistory("Decrypt", result.OriginalFileName, result.Length, "Completed");
                     completed++;
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled = true;
+                    break;
                 }
                 catch (Exception ex)
                 {
@@ -248,12 +294,15 @@ public partial class MainWindow : Window
             }
 
             DetectedFileTypeText.Text = completed + " package(s) decrypted." +
+                (cancelled || operation.IsCancellationRequested ? " Operation cancelled." : string.Empty) +
                 (failures.Count == 0 ? string.Empty : " Errors: " + string.Join(" | ", failures));
             DecryptPassword.Clear();
-            SetStatus(failures.Count == 0 ? "Decryption completed." : "Decryption completed with errors.");
+            SetStatus(cancelled || operation.IsCancellationRequested ? "Decryption cancelled." : failures.Count == 0 ? "Decryption completed." : "Decryption completed with errors.");
         }
         finally
         {
+            _activeOperation = null;
+            operation.Dispose();
             SetBusy(false);
             DecryptProgress.Value = 0;
         }
@@ -490,10 +539,20 @@ public partial class MainWindow : Window
         throw new IOException("A unique output name could not be created.");
     }
 
+    private void CancelOperation_Click(object sender, RoutedEventArgs e)
+    {
+        if (_activeOperation is null) return;
+        CancelOperationButton.IsEnabled = false;
+        SetStatus("Cancelling operation...");
+        _activeOperation.Cancel();
+    }
+
     private void SetBusy(bool busy)
     {
         EncryptButton.IsEnabled = !busy;
-        Mouse.OverrideCursor = busy ? System.Windows.Input.Cursors.Wait : null;
+        CancelOperationButton.Visibility = _activeOperation is null ? Visibility.Collapsed : Visibility.Visible;
+        CancelOperationButton.IsEnabled = _activeOperation is not null && !_activeOperation.IsCancellationRequested;
+        Mouse.OverrideCursor = busy ? Cursors.Wait : null;
     }
 
     private void SetStatus(string message) => StatusText.Text = message;

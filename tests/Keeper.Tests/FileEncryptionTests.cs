@@ -117,6 +117,22 @@ public sealed class FileEncryptionTests : IDisposable
     }
 
     [Fact]
+    public async Task CancelledEncryption_LeavesNoPartialPackage()
+    {
+        var source = Path.Combine(_root, "cancel-source.bin");
+        var package = Path.Combine(_root, "cancel.keeper");
+        await File.WriteAllBytesAsync(source, RandomNumberGenerator.GetBytes(2_000_000));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _encryptor.EncryptAsync(source, package, "cancellation test", cancellationToken: cancellation.Token));
+
+        Assert.False(File.Exists(package));
+        Assert.Empty(Directory.GetFiles(_root, "cancel.keeper.*.tmp"));
+    }
+
+    [Fact]
     public async Task Encrypt_DoesNotOverwriteExistingDestination()
     {
         var source = Path.Combine(_root, "source.txt");
