@@ -1,0 +1,32 @@
+# Keeper
+
+Keeper is a Windows desktop application for encrypting files into the custom `.keeper` format and opening decrypted copies with installed Windows applications.
+
+## Version 1 scope
+
+- Encrypt any file format independently into a `.keeper` package.
+- Decrypt packages with the correct password.
+- Chunked AES-256-GCM encryption with authenticated metadata and a verified end-of-file record.
+- PBKDF2-HMAC-SHA256 password-based key derivation.
+- Batch encryption and decryption.
+- Open a temporary decrypted copy with the default or a selected application.
+- Manually finish an editing session and re-encrypt the modified file.
+- Local activity history and basic application settings.
+
+## Security notes
+
+- Losing a package password means the original data cannot be recovered.
+- A file opened in another application exists temporarily in plaintext. Keeper removes its own temporary copy when the session is finished or the app exits, but cannot control copies created by Windows, Office AutoRecover, backups, screenshots, or the external application.
+- Version 1 is a local desktop utility, not an independently audited security product. Do not treat it as certified or enterprise-audited software.
+
+## Build
+
+Open `Keeper.sln` on Windows with the .NET 8 SDK and build the solution.
+
+```powershell
+dotnet restore .\Keeper.sln
+dotnet build .\Keeper.sln -c Release
+dotnet test .\Keeper.sln -c Release
+```
+
+The WPF application targets `net8.0-windows`.
