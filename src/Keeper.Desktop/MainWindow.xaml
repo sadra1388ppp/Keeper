@@ -231,11 +231,15 @@
                                 <Border Grid.Column="1" Background="{DynamicResource CardBackground}" CornerRadius="16" Padding="20" Margin="8,0,0,0">
                                     <StackPanel>
                                         <TextBlock Text="Editing sessions" FontSize="17" FontWeight="SemiBold"/>
-                                        <TextBlock Text="After closing the external application, finish the session to encrypt your changes again." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,5,0,12" TextWrapping="Wrap"/>
-                                        <ListBox x:Name="SessionsList" Height="230"/>
-                                        <TextBlock Text="Re-enter the package password to save your edits." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,14,0,0" TextWrapping="Wrap"/>
-                                        <Button Content="Finish editing &amp; re-encrypt" Click="FinishEditing_Click" Margin="0,12,0,0" HorizontalAlignment="Left"/>
-                                        <TextBlock Text="Keeper cannot control temporary copies made by Word or other external apps." Foreground="{DynamicResource TextMuted}" FontSize="10" Margin="0,13,0,0" TextWrapping="Wrap"/>
+                                        <TextBlock Text="Close the external application before finishing the session." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,5,0,12" TextWrapping="Wrap"/>
+                                        <ListBox x:Name="SessionsList" Height="205"/>
+                                        <TextBlock Text="Re-enter the original package password." Foreground="{DynamicResource TextMuted}" FontSize="11" Margin="0,14,0,0" TextWrapping="Wrap"/>
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button Content="Update original" Click="FinishEditing_Click"/>
+                                            <Button Content="Save as new" Style="{StaticResource SecondaryButton}" Click="SaveEditingAsNew_Click"/>
+                                            <Button Content="Discard changes" Style="{StaticResource SecondaryButton}" Click="DiscardEditing_Click"/>
+                                        </WrapPanel>
+                                        <TextBlock Text="Keeper verifies the original package password before updating it. External applications may create other plaintext copies that Keeper cannot remove." Foreground="{DynamicResource TextMuted}" FontSize="10" Margin="0,13,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>

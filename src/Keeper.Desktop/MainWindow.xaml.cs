@@ -400,16 +400,30 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (MessageBox.Show(this,
+                "This will replace the selected encrypted package with your edited file. The original password will be verified first. Continue?",
+                "Update encrypted package",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var operation = new CancellationTokenSource();
+        _activeOperation = operation;
         var replacementPath = session.EncryptedPath + "." + Guid.NewGuid().ToString("N") + ".replacement";
         SetBusy(true);
         try
         {
+            await VerifyOriginalPackagePasswordAsync(session, password, operation.Token);
             var progress = new Progress<TransferProgress>(p =>
             {
                 DecryptProgress.Value = p.Percent;
                 StatusText.Text = "Re-encrypting · " + p.Percent.ToString("0") + "%";
             });
-            await _encryptor.EncryptAsync(session.TemporaryFilePath, replacementPath, password, progress);
+            await _encryptor.EncryptAsync(session.TemporaryFilePath, replacementPath, password, progress, operation.Token);
+            operation.Token.ThrowIfCancellationRequested();
+
+            // The replacement is created beside the original package so the final
+            // atomic replacement stays on the same volume.
             File.Replace(replacementPath, session.EncryptedPath, null);
             TemporaryFileCleaner.TryDeleteDirectory(session.WorkingDirectory);
             _sessions.Remove(session);
@@ -417,18 +431,154 @@ public partial class MainWindow : Window
             DecryptPassword.Clear();
             DetectedFileTypeText.Text = "The edited document has been encrypted and the original package updated.";
             SetStatus("Changes encrypted.");
-            RefreshDashboard();
+        }
+        catch (OperationCanceledException)
+        {
+            TryDeleteFile(replacementPath);
+            SetStatus("Update cancelled. The original package was not changed.");
         }
         catch (Exception ex)
         {
-            try { if (File.Exists(replacementPath)) File.Delete(replacementPath); } catch { }
+            TryDeleteFile(replacementPath);
             ShowMessage("The original encrypted package was not replaced. " + ex.Message, "Update failed");
             SetStatus("Update failed.");
         }
         finally
         {
+            _activeOperation = null;
+            operation.Dispose();
             SetBusy(false);
             DecryptProgress.Value = 0;
+            RefreshDashboard();
+        }
+    }
+
+    private async void SaveEditingAsNew_Click(object sender, RoutedEventArgs e)
+    {
+        if (SessionsList.SelectedItem is not EditSession session)
+        {
+            ShowMessage("Select an editing session first.");
+            return;
+        }
+
+        if (!File.Exists(session.TemporaryFilePath) || !File.Exists(session.EncryptedPath))
+        {
+            ShowMessage("The temporary file or original package is missing.");
+            return;
+        }
+
+        var password = DecryptPassword.Password;
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            ShowMessage("Re-enter the original package password.");
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(session.EncryptedPath)!;
+        var packageName = Path.GetFileNameWithoutExtension(session.EncryptedPath) + " (edited).keeper";
+        var destinationPath = GetUniquePath(Path.Combine(directory, packageName));
+        var temporaryPackagePath = destinationPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        var operation = new CancellationTokenSource();
+        _activeOperation = operation;
+        SetBusy(true);
+
+        try
+        {
+            await VerifyOriginalPackagePasswordAsync(session, password, operation.Token);
+            var progress = new Progress<TransferProgress>(p =>
+            {
+                DecryptProgress.Value = p.Percent;
+                StatusText.Text = "Creating new package · " + p.Percent.ToString("0") + "%";
+            });
+            await _encryptor.EncryptAsync(session.TemporaryFilePath, temporaryPackagePath, password, progress, operation.Token);
+            operation.Token.ThrowIfCancellationRequested();
+            File.Move(temporaryPackagePath, destinationPath);
+
+            TemporaryFileCleaner.TryDeleteDirectory(session.WorkingDirectory);
+            _sessions.Remove(session);
+            AddHistory("Save as new", Path.GetFileName(destinationPath), new FileInfo(destinationPath).Length, "Completed");
+            DecryptPassword.Clear();
+            DetectedFileTypeText.Text = "A new encrypted package was created. The original package was left unchanged.";
+            SetStatus("New package created.");
+        }
+        catch (OperationCanceledException)
+        {
+            TryDeleteFile(temporaryPackagePath);
+            SetStatus("Save as new cancelled. The original package was not changed.");
+        }
+        catch (Exception ex)
+        {
+            TryDeleteFile(temporaryPackagePath);
+            ShowMessage("The original package was left unchanged. " + ex.Message, "Save as new failed");
+            SetStatus("Save as new failed.");
+        }
+        finally
+        {
+            _activeOperation = null;
+            operation.Dispose();
+            SetBusy(false);
+            DecryptProgress.Value = 0;
+            RefreshDashboard();
+        }
+    }
+
+    private void DiscardEditing_Click(object sender, RoutedEventArgs e)
+    {
+        if (SessionsList.SelectedItem is not EditSession session)
+        {
+            ShowMessage("Select an editing session first.");
+            return;
+        }
+
+        if (MessageBox.Show(this,
+                "Discard the temporary changes? The original encrypted package will remain unchanged.",
+                "Discard editing session",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var originalSize = File.Exists(session.TemporaryFilePath) ? new FileInfo(session.TemporaryFilePath).Length : 0;
+        TemporaryFileCleaner.TryDeleteDirectory(session.WorkingDirectory);
+        _sessions.Remove(session);
+        AddHistory("Discard", session.OriginalFileName, originalSize, "Completed");
+        DecryptPassword.Clear();
+        DetectedFileTypeText.Text = "Temporary changes discarded. The original package was not changed.";
+        SetStatus("Editing session discarded.");
+        RefreshDashboard();
+    }
+
+    private async Task VerifyOriginalPackagePasswordAsync(
+        EditSession session,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        // Fully authenticate the existing package before replacing or deriving a
+        // new version from it. A typo must never silently change the package password.
+        var verificationDirectory = Path.Combine(session.WorkingDirectory, "password-verification");
+        try
+        {
+            await _decryptor.DecryptAsync(
+                session.EncryptedPath,
+                verificationDirectory,
+                password,
+                cancellationToken: cancellationToken);
+        }
+        finally
+        {
+            TemporaryFileCleaner.TryDeleteDirectory(verificationDirectory);
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch
+        {
+            // Best-effort cleanup; the next startup cleans the application temp root.
         }
     }
 
@@ -549,6 +699,7 @@ public partial class MainWindow : Window
 
     private void SetBusy(bool busy)
     {
+        MainTabs.IsEnabled = !busy;
         EncryptButton.IsEnabled = !busy;
         CancelOperationButton.Visibility = _activeOperation is null ? Visibility.Collapsed : Visibility.Visible;
         CancelOperationButton.IsEnabled = _activeOperation is not null && !_activeOperation.IsCancellationRequested;
