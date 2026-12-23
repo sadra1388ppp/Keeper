@@ -20,15 +20,22 @@ Keeper is a Windows desktop application for encrypting files into the custom `.k
 - A file opened in another application exists temporarily in plaintext. Keeper removes its own temporary copy when the session is finished or the app exits, but cannot control copies created by Windows, Office AutoRecover, backups, screenshots, or the external application.
 - Version 1 is a local desktop utility, not an independently audited security product. Do not treat it as certified or enterprise-audited software.
 
-## Build
+## Run
 
-Open `Keeper.sln` on Windows with the .NET 8 SDK and build the solution.
+On Windows with the .NET 8 SDK, open PowerShell in the repository root and run:
+
+```powershell
+dotnet run
+```
+
+The root launcher starts the WPF desktop application. `Keeper.Core` is built and used automatically as a project dependency; it does not run as a separate server.
+
+## Build and test
 
 ```powershell
 dotnet restore .\Keeper.sln
 dotnet build .\Keeper.sln -c Release
 dotnet test .\Keeper.sln -c Release
-dotnet run --project .\src\Keeper.Desktop\Keeper.Desktop.csproj
 ```
 
 The WPF application targets `net8.0-windows`.
