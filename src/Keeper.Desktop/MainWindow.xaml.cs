@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private readonly string _temporaryRoot;
     private CancellationTokenSource? _activeOperation;
     private KeeperSettings _settings;
+    private bool _isSyncingPasswordFields;
 
     public MainWindow()
     {
@@ -208,7 +209,113 @@ public partial class MainWindow : Window
 
     private void EncryptPassword_Changed(object sender, RoutedEventArgs e)
     {
+        CopyPasswordBoxToVisible(EncryptPassword, EncryptPasswordVisible);
         PasswordStrengthText.Text = PasswordTools.Describe(EncryptPassword.Password);
+    }
+
+    private void ConfirmPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        CopyPasswordBoxToVisible(ConfirmPassword, ConfirmPasswordVisible);
+    }
+
+    private void DecryptPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        CopyPasswordBoxToVisible(DecryptPassword, DecryptPasswordVisible);
+    }
+
+    private void EncryptPasswordVisible_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        CopyVisibleToPasswordBox(EncryptPasswordVisible, EncryptPassword);
+        PasswordStrengthText.Text = PasswordTools.Describe(EncryptPassword.Password);
+    }
+
+    private void ConfirmPasswordVisible_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        CopyVisibleToPasswordBox(ConfirmPasswordVisible, ConfirmPassword);
+    }
+
+    private void DecryptPasswordVisible_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        CopyVisibleToPasswordBox(DecryptPasswordVisible, DecryptPassword);
+    }
+
+    private void ToggleEncryptPasswordVisibility_Click(object sender, RoutedEventArgs e)
+    {
+        TogglePasswordVisibility(EncryptPassword, EncryptPasswordVisible, ToggleEncryptPasswordVisibilityButton);
+    }
+
+    private void ToggleConfirmPasswordVisibility_Click(object sender, RoutedEventArgs e)
+    {
+        TogglePasswordVisibility(ConfirmPassword, ConfirmPasswordVisible, ToggleConfirmPasswordVisibilityButton);
+    }
+
+    private void ToggleDecryptPasswordVisibility_Click(object sender, RoutedEventArgs e)
+    {
+        TogglePasswordVisibility(DecryptPassword, DecryptPasswordVisible, ToggleDecryptPasswordVisibilityButton);
+    }
+
+    private void CopyPasswordBoxToVisible(PasswordBox passwordBox, TextBox visibleTextBox)
+    {
+        if (_isSyncingPasswordFields || visibleTextBox.Visibility != Visibility.Visible)
+            return;
+
+        try
+        {
+            _isSyncingPasswordFields = true;
+            visibleTextBox.Text = passwordBox.Password;
+        }
+        finally
+        {
+            _isSyncingPasswordFields = false;
+        }
+    }
+
+    private void CopyVisibleToPasswordBox(TextBox visibleTextBox, PasswordBox passwordBox)
+    {
+        if (_isSyncingPasswordFields || visibleTextBox.Visibility != Visibility.Visible)
+            return;
+
+        try
+        {
+            _isSyncingPasswordFields = true;
+            passwordBox.Password = visibleTextBox.Text;
+        }
+        finally
+        {
+            _isSyncingPasswordFields = false;
+        }
+    }
+
+    private void TogglePasswordVisibility(PasswordBox passwordBox, TextBox visibleTextBox, Button toggleButton)
+    {
+        if (visibleTextBox.Visibility == Visibility.Visible)
+        {
+            try
+            {
+                _isSyncingPasswordFields = true;
+                passwordBox.Password = visibleTextBox.Text;
+                visibleTextBox.Clear();
+            }
+            finally
+            {
+                _isSyncingPasswordFields = false;
+            }
+
+            visibleTextBox.Visibility = Visibility.Collapsed;
+            passwordBox.Visibility = Visibility.Visible;
+            toggleButton.Content = "\\uE890";
+            toggleButton.ToolTip = "Show password";
+            passwordBox.Focus();
+            return;
+        }
+
+        visibleTextBox.Text = passwordBox.Password;
+        passwordBox.Visibility = Visibility.Collapsed;
+        visibleTextBox.Visibility = Visibility.Visible;
+        toggleButton.Content = "\\uE8A7";
+        toggleButton.ToolTip = "Hide password";
+        visibleTextBox.Focus();
+        visibleTextBox.CaretIndex = visibleTextBox.Text.Length;
     }
 
     private void AddDecryptFiles_Click(object sender, RoutedEventArgs e)
