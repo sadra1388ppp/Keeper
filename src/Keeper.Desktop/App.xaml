@@ -244,18 +244,7 @@
             <Setter Property="Background" Value="{DynamicResource LineBrush}"/>
             <Setter Property="Foreground" Value="{DynamicResource AccentStrongBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type ProgressBar}">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="5" ClipToBounds="True">
-                            <Grid x:Name="PART_Track">
-                                <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}"
-                                        HorizontalAlignment="Left" CornerRadius="5"/>
-                            </Grid>
-                        </Border>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Height" Value="7"/>
         </Style>
 
         <!-- Activity table -->
