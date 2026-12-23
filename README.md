@@ -22,7 +22,7 @@ Keeper is a Windows desktop application for encrypting files into the custom `.k
 
 ## Run
 
-On Windows with the .NET 8 SDK, open PowerShell in the repository root and run:
+On Windows with the **.NET 10 SDK** and **.NET 10 Desktop Runtime**, open PowerShell in the repository root and run:
 
 ```powershell
 dotnet run
@@ -38,4 +38,4 @@ dotnet build .\Keeper.sln -c Release
 dotnet test .\Keeper.sln -c Release
 ```
 
-The WPF application targets `net8.0-windows`.
+The WPF application targets `net10.0-windows`.
