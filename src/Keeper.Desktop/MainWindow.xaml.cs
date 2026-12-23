@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         SettingsOutputFolder.Text = _settings.OutputFolder;
         ApplyTheme();
         RefreshDashboard();
+        UpdateNavigationState(0);
     }
 
     private void Navigate_Click(object sender, RoutedEventArgs e)
@@ -67,6 +68,7 @@ public partial class MainWindow : Window
         };
         PageTitle.Text = page.Item1;
         PageSubtitle.Text = page.Item2;
+        UpdateNavigationState(index);
     }
 
     private void GoEncrypt_Click(object sender, RoutedEventArgs e) => NavigateTo(1);
@@ -714,34 +716,65 @@ public partial class MainWindow : Window
     {
         if (_settings.IsDarkTheme)
         {
-            SetBrush("AppBackground", "#0B1220");
-            SetBrush("PanelBackground", "#111B2D");
-            SetBrush("CardBackground", "#17243A");
-            SetBrush("InputBackground", "#0E192B");
-            SetBrush("TextPrimary", "#EDF3FA");
-            SetBrush("TextMuted", "#96A7BD");
-            SetBrush("AccentBrush", "#55D6BD");
-            SetBrush("LineBrush", "#293A52");
-            ThemeButton.Content = "Switch to light theme";
+            SetBrush("AppBackground", "#0B1020");
+            SetBrush("PanelBackground", "#10182A");
+            SetBrush("CardBackground", "#151F33");
+            SetBrush("CardRaised", "#1B2941");
+            SetBrush("InputBackground", "#0F192B");
+            SetBrush("TextPrimary", "#F3F6FB");
+            SetBrush("TextMuted", "#91A0B7");
+            SetBrush("AccentBrush", "#70E0CB");
+            SetBrush("AccentStrongBrush", "#20B99F");
+            SetBrush("AccentSoftBrush", "#1C3B43");
+            SetBrush("LineBrush", "#293850");
+            SetBrush("SuccessBrush", "#54D6A4");
+            SetBrush("WarningBrush", "#F0BE75");
+            SetColor("HeroStartColor", "#17253B");
+            SetColor("HeroEndColor", "#1B3945");
+            ThemeButton.Content = "☼   Switch to light theme";
         }
         else
         {
-            SetBrush("AppBackground", "#F2F5F9");
-            SetBrush("PanelBackground", "#E6ECF3");
+            SetBrush("AppBackground", "#F3F6FA");
+            SetBrush("PanelBackground", "#EAF0F6");
             SetBrush("CardBackground", "#FFFFFF");
+            SetBrush("CardRaised", "#F2F6FA");
             SetBrush("InputBackground", "#F7F9FC");
-            SetBrush("TextPrimary", "#172338");
-            SetBrush("TextMuted", "#607086");
+            SetBrush("TextPrimary", "#17263A");
+            SetBrush("TextMuted", "#65768B");
             SetBrush("AccentBrush", "#168F7D");
-            SetBrush("LineBrush", "#D5DEE8");
-            ThemeButton.Content = "Switch to dark theme";
+            SetBrush("AccentStrongBrush", "#0C7969");
+            SetBrush("AccentSoftBrush", "#DDF2EC");
+            SetBrush("LineBrush", "#D8E1EB");
+            SetBrush("SuccessBrush", "#168B65");
+            SetBrush("WarningBrush", "#A96A1F");
+            SetColor("HeroStartColor", "#E5EFF1");
+            SetColor("HeroEndColor", "#D8E8F0");
+            ThemeButton.Content = "☾   Switch to dark theme";
         }
     }
 
     private static void SetBrush(string key, string color)
     {
-        Application.Current.Resources[key] = new System.Windows.Media.SolidColorBrush(
-            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));
+        var parsedColor = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color);
+        var brush = new System.Windows.Media.SolidColorBrush(parsedColor);
+        brush.Freeze();
+        Application.Current.Resources[key] = brush;
+    }
+
+    private static void SetColor(string key, string color)
+    {
+        Application.Current.Resources[key] =
+            (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color);
+    }
+
+    private void UpdateNavigationState(int selectedIndex)
+    {
+        DashboardNav.Style = (Style)FindResource(selectedIndex == 0 ? "NavigationButtonActive" : "NavigationButton");
+        EncryptNav.Style = (Style)FindResource(selectedIndex == 1 ? "NavigationButtonActive" : "NavigationButton");
+        DecryptNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
+        ActivityNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
+        SettingsNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
     }
 
     private void RefreshDashboard()
