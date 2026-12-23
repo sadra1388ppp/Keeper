@@ -303,7 +303,7 @@ public partial class MainWindow : Window
 
             visibleTextBox.Visibility = Visibility.Collapsed;
             passwordBox.Visibility = Visibility.Visible;
-            toggleButton.Content = "\\uE890";
+            toggleButton.Content = "\uE890";
             toggleButton.ToolTip = "Show password";
             passwordBox.Focus();
             return;
@@ -312,7 +312,7 @@ public partial class MainWindow : Window
         visibleTextBox.Text = passwordBox.Password;
         passwordBox.Visibility = Visibility.Collapsed;
         visibleTextBox.Visibility = Visibility.Visible;
-        toggleButton.Content = "\\uE8A7";
+        toggleButton.Content = "\uE8A7";
         toggleButton.ToolTip = "Hide password";
         visibleTextBox.Focus();
         visibleTextBox.CaretIndex = visibleTextBox.Text.Length;
