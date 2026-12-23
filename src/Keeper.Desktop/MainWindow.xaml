@@ -606,6 +606,7 @@
                                         Click="ClearHistory_Click" HorizontalAlignment="Right"
                                         VerticalAlignment="Center" Margin="0"/>
                             </Grid>
+                            <Grid>
                             <DataGrid x:Name="ActivityGrid" AutoGenerateColumns="False" IsReadOnly="True"
                                       CanUserAddRows="False" CanUserSortColumns="True"
                                       Background="{DynamicResource CardBackground}"
@@ -621,7 +622,24 @@
                                     <DataGridTextColumn Header="SIZE" Binding="{Binding SizeText}" Width="105"/>
                                     <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="120"/>
                                 </DataGrid.Columns>
-                            </DataGrid>
+           
+                                <StackPanel x:Name="ActivityEmptyState"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            IsHitTestVisible="False">
+                                    <Border Width="58" Height="58" CornerRadius="18"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            HorizontalAlignment="Center">
+                                        <TextBlock Text="◷" FontSize="30" Foreground="{DynamicResource AccentBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Text="No activity yet" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               HorizontalAlignment="Center" Margin="0,14,0,5"/>
+                                    <TextBlock Text="Your completed encrypt and decrypt operations will appear here."
+                                               Style="{StaticResource SupportingText}" TextAlignment="Center"
+                                               MaxWidth="300"/>
+                                </StackPanel>
+                            </Grid>                 </DataGrid>
                         </DockPanel>
                     </Border>
                 </TabItem>
