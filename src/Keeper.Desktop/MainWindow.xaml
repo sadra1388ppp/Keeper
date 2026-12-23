@@ -8,11 +8,11 @@
         FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
-        Loaded="Window_Loaded"
+        Loaded="Window_Loaded" SizeChanged="Window_SizeChanged"
         Closing="Window_Closing">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="246"/>
+            <ColumnDefinition x:Name="SidebarColumn" Width="246"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
@@ -118,7 +118,7 @@
         </Border>
 
         <!-- Main workspace -->
-        <Grid Grid.Column="1" Margin="34,25,34,28">
+        <Grid x:Name="WorkspaceGrid" Grid.Column="1" Margin="34,25,34,28">
             <Grid.RowDefinitions>
                 <RowDefinition Height="82"/>
                 <RowDefinition Height="*"/>
