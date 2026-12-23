@@ -201,12 +201,16 @@
                                     <Grid Grid.Column="1" Width="250" Height="220"
                                           HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Ellipse Width="206" Height="206" Stroke="{DynamicResource AccentBrush}"
-                                                 StrokeThickness="1" Opacity="0.16"/>
+                                                 StrokeThickness="1" Opacity="0.16"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         <Ellipse Width="162" Height="162" Stroke="{DynamicResource AccentBrush}"
-                                                 StrokeThickness="1" Opacity="0.22"/>
+                                                 StrokeThickness="1" Opacity="0.22"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         <Ellipse Width="118" Height="118" Stroke="{DynamicResource AccentBrush}"
-                                                 StrokeThickness="1" Opacity="0.30"/>
+                                                 StrokeThickness="1" Opacity="0.30"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                         <Border Width="92" Height="92" CornerRadius="28"
+                                                HorizontalAlignment="Center" VerticalAlignment="Center"
                                                 Background="{DynamicResource AccentSoftBrush}"
                                                 BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                                                 Effect="{StaticResource HeroShadow}">
