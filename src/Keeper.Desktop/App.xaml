@@ -21,6 +21,7 @@
         <Color x:Key="HeroEndColor">#1B3945</Color>
 
         <DropShadowEffect x:Key="CardShadow" BlurRadius="22" ShadowDepth="5" Opacity="0.16" Color="#000000"/>
+        <DropShadowEffect x:Key="CardHoverShadow" BlurRadius="28" ShadowDepth="7" Opacity="0.22" Color="#000000"/>
         <DropShadowEffect x:Key="HeroShadow" BlurRadius="34" ShadowDepth="8" Opacity="0.28" Color="#000000"/>
 
         <!-- Typography -->
@@ -50,6 +51,12 @@
             <Setter Property="Padding" Value="22"/>
             <Setter Property="Effect" Value="{StaticResource CardShadow}"/>
             <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBrush}"/>
+                    <Setter Property="Effect" Value="{StaticResource CardHoverShadow}"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- Buttons with subtle hover motion -->
