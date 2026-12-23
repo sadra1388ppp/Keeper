@@ -353,7 +353,22 @@
                                                Margin="0,0,0,14"/>
                                     <TextBlock Text="Password" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimary}"/>
-                                    <PasswordBox x:Name="EncryptPassword" PasswordChanged="EncryptPassword_Changed"/>
+                                    <Grid Height="44" Margin="0,5,0,5">
+                                        <PasswordBox x:Name="EncryptPassword" PasswordChanged="EncryptPassword_Changed"
+                                                     Margin="0" Height="44" Padding="10,4,42,4"/>
+                                        <TextBox x:Name="EncryptPasswordVisible" Visibility="Collapsed"
+                                                 TextChanged="EncryptPasswordVisible_TextChanged"
+                                                 Margin="0" Height="44" Padding="10,4,42,4"
+                                                 FontFamily="Consolas" FontSize="14"/>
+                                        <Button x:Name="ToggleEncryptPasswordVisibilityButton"
+                                                Content="&#xE890;" FontFamily="Segoe MDL2 Assets"
+                                                Style="{StaticResource QuietButton}"
+                                                Width="36" Height="34" MinWidth="0" MinHeight="0"
+                                                Padding="0" Margin="0,0,4,0"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Click="ToggleEncryptPasswordVisibility_Click"
+                                                ToolTip="Show password"/>
+                                    </Grid>
                                     <Grid Margin="0,4,0,12">
                                         <TextBlock x:Name="PasswordStrengthText" Text="Password strength: not set"
                                                    Foreground="{DynamicResource TextMuted}" FontSize="11"
@@ -365,7 +380,22 @@
 
                                     <TextBlock Text="Confirm password" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimary}"/>
-                                    <PasswordBox x:Name="ConfirmPassword"/>
+                                    <Grid Height="44" Margin="0,5,0,5">
+                                        <PasswordBox x:Name="ConfirmPassword" PasswordChanged="ConfirmPassword_Changed"
+                                                     Margin="0" Height="44" Padding="10,4,42,4"/>
+                                        <TextBox x:Name="ConfirmPasswordVisible" Visibility="Collapsed"
+                                                 TextChanged="ConfirmPasswordVisible_TextChanged"
+                                                 Margin="0" Height="44" Padding="10,4,42,4"
+                                                 FontFamily="Consolas" FontSize="14"/>
+                                        <Button x:Name="ToggleConfirmPasswordVisibilityButton"
+                                                Content="&#xE890;" FontFamily="Segoe MDL2 Assets"
+                                                Style="{StaticResource QuietButton}"
+                                                Width="36" Height="34" MinWidth="0" MinHeight="0"
+                                                Padding="0" Margin="0,0,4,0"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Click="ToggleConfirmPasswordVisibility_Click"
+                                                ToolTip="Show password"/>
+                                    </Grid>
 
                                     <TextBlock Text="Save package to" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimary}" Margin="0,14,0,2"/>
@@ -374,11 +404,15 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="EncryptOutputFolder" IsReadOnly="True"/>
+                                        <TextBox x:Name="EncryptOutputFolder" IsReadOnly="True"
+                                                 Height="44" Margin="0" Padding="10,4"
+                                                 VerticalContentAlignment="Center"
+                                                 FontFamily="Consolas" FontSize="12"
+                                                 ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                         <Button Grid.Column="1" Content="Browse"
                                                 Style="{StaticResource SecondaryButton}"
                                                 Click="BrowseOutput_Click" Margin="8,0,0,0"
-                                                Padding="12,9"/>
+                                                Height="44" Padding="12,9"/>
                                     </Grid>
 
                                     <ProgressBar x:Name="EncryptProgress" Height="7"
@@ -426,7 +460,22 @@
 
                                     <TextBlock Text="Password" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimary}" Margin="0,16,0,0"/>
-                                    <PasswordBox x:Name="DecryptPassword"/>
+                                    <Grid Height="44" Margin="0,5,0,5">
+                                        <PasswordBox x:Name="DecryptPassword" PasswordChanged="DecryptPassword_Changed"
+                                                     Margin="0" Height="44" Padding="10,4,42,4"/>
+                                        <TextBox x:Name="DecryptPasswordVisible" Visibility="Collapsed"
+                                                 TextChanged="DecryptPasswordVisible_TextChanged"
+                                                 Margin="0" Height="44" Padding="10,4,42,4"
+                                                 FontFamily="Consolas" FontSize="14"/>
+                                        <Button x:Name="ToggleDecryptPasswordVisibilityButton"
+                                                Content="&#xE890;" FontFamily="Segoe MDL2 Assets"
+                                                Style="{StaticResource QuietButton}"
+                                                Width="36" Height="34" MinWidth="0" MinHeight="0"
+                                                Padding="0" Margin="0,0,4,0"
+                                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Click="ToggleDecryptPasswordVisibility_Click"
+                                                ToolTip="Show password"/>
+                                    </Grid>
 
                                     <TextBlock Text="Save restored files to" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimary}" Margin="0,12,0,2"/>
@@ -435,11 +484,15 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBox x:Name="DecryptOutputFolder" IsReadOnly="True"/>
+                                        <TextBox x:Name="DecryptOutputFolder" IsReadOnly="True"
+                                                 Height="44" Margin="0" Padding="10,4"
+                                                 VerticalContentAlignment="Center"
+                                                 FontFamily="Consolas" FontSize="12"
+                                                 ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                         <Button Grid.Column="1" Content="Browse"
                                                 Style="{StaticResource SecondaryButton}"
                                                 Click="BrowseDecryptOutput_Click" Margin="8,0,0,0"
-                                                Padding="12,9"/>
+                                                Height="44" Padding="12,9"/>
                                     </Grid>
 
                                     <ProgressBar x:Name="DecryptProgress" Height="7"
