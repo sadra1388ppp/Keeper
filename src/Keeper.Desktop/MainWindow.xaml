@@ -1,13 +1,14 @@
 <Window x:Class="Keeper.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Keeper" Height="900" Width="1440" MinHeight="760" MinWidth="1120"
-        WindowStartupLocation="CenterScreen"
+        Title="Keeper" Height="860" Width="1360" MinHeight="640" MinWidth="1040"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
         Background="{DynamicResource AppBackground}"
         Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
+        Loaded="Window_Loaded"
         Closing="Window_Closing">
     <Grid>
         <Grid.ColumnDefinitions>
