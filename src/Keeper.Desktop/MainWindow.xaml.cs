@@ -51,6 +51,54 @@ public partial class MainWindow : Window
         UpdateNavigationState(0);
     }
 
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        var workArea = SystemParameters.WorkArea;
+        if (workArea.IsEmpty || workArea.Width <= 0 || workArea.Height <= 0)
+            return;
+
+        // Start at a familiar desktop size while keeping the entire window
+        // inside the usable screen area (excluding the taskbar).
+        MinWidth = Math.Min(1040, workArea.Width * 0.82);
+        MinHeight = Math.Min(640, workArea.Height * 0.82);
+
+        Width = Math.Min(1360, workArea.Width * 0.90);
+        Height = Math.Min(860, workArea.Height * 0.90);
+
+        Left = workArea.Left + (workArea.Width - Width) / 2;
+        Top = workArea.Top + (workArea.Height - Height) / 2;
+        WindowState = WindowState.Normal;
+
+        // Always land on the complete home dashboard at startup.
+        MainTabs.SelectedIndex = 0;
+        PageTitle.Text = "Overview";
+        PageSubtitle.Text = "A calm, secure place for your important files.";
+        UpdateNavigationState(0);
+        ApplyResponsiveLayout();
+    }
+
+    private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        ApplyResponsiveLayout();
+    }
+
+    private void ApplyResponsiveLayout()
+    {
+        if (WorkspaceGrid is null || SidebarColumn is null || ActualWidth <= 0)
+            return;
+
+        if (ActualWidth < 1180)
+        {
+            SidebarColumn.Width = new GridLength(218);
+            WorkspaceGrid.Margin = new Thickness(22, 18, 22, 22);
+        }
+        else
+        {
+            SidebarColumn.Width = new GridLength(246);
+            WorkspaceGrid.Margin = new Thickness(34, 25, 34, 28);
+        }
+    }
+
     private void Navigate_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement element || element.Tag is null)
