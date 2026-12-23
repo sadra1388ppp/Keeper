@@ -782,6 +782,7 @@ public partial class MainWindow : Window
         EncryptedCountText.Text = _history.Count(x => x.Operation == "Encrypt" && x.Status == "Completed").ToString();
         OperationsCountText.Text = _history.Count.ToString();
         SessionsCountText.Text = _sessions.Count.ToString();
+        ActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static string GetUniquePath(string path)
