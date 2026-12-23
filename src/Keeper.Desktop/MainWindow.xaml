@@ -622,7 +622,7 @@
                                     <DataGridTextColumn Header="SIZE" Binding="{Binding SizeText}" Width="105"/>
                                     <DataGridTextColumn Header="STATUS" Binding="{Binding Status}" Width="120"/>
                                 </DataGrid.Columns>
-           
+                            </DataGrid>
                                 <StackPanel x:Name="ActivityEmptyState"
                                             HorizontalAlignment="Center" VerticalAlignment="Center"
                                             IsHitTestVisible="False">
@@ -639,7 +639,7 @@
                                                Style="{StaticResource SupportingText}" TextAlignment="Center"
                                                MaxWidth="300"/>
                                 </StackPanel>
-                            </Grid>                 </DataGrid>
+                            </Grid>
                         </DockPanel>
                     </Border>
                 </TabItem>
