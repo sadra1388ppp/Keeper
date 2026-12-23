@@ -71,7 +71,7 @@ public partial class MainWindow : Window
 
         // Always land on the complete home dashboard at startup.
         MainTabs.SelectedIndex = 0;
-        PageTitle.Text = "Overview";
+        PageTitle.Text = "Dashboard";
         PageSubtitle.Text = "A calm, secure place for your important files.";
         UpdateNavigationState(0);
         ApplyResponsiveLayout();
@@ -110,7 +110,7 @@ public partial class MainWindow : Window
         {
             0 => ("Dashboard", "A simple place to protect and access your files."),
             1 => ("Encrypt files", "Turn any file into a protected .keeper package."),
-            2 => ("Decrypt & open", "Restore files or open them with another application."),
+            2 => ("Decrypt files", "Restore files or open them with another application."),
             3 => ("Activity", "A private, local record of recent operations."),
             _ => ("Settings", "Adjust Keeper for this computer.")
         };
@@ -764,22 +764,22 @@ public partial class MainWindow : Window
     {
         if (_settings.IsDarkTheme)
         {
-            SetBrush("AppBackground", "#0B1020");
-            SetBrush("PanelBackground", "#10182A");
-            SetBrush("CardBackground", "#151F33");
-            SetBrush("CardRaised", "#1B2941");
-            SetBrush("InputBackground", "#0F192B");
-            SetBrush("TextPrimary", "#F3F6FB");
-            SetBrush("TextMuted", "#91A0B7");
-            SetBrush("AccentBrush", "#70E0CB");
-            SetBrush("AccentStrongBrush", "#20B99F");
-            SetBrush("AccentSoftBrush", "#1C3B43");
-            SetBrush("LineBrush", "#293850");
-            SetBrush("SuccessBrush", "#54D6A4");
-            SetBrush("WarningBrush", "#F0BE75");
-            SetColor("HeroStartColor", "#17253B");
-            SetColor("HeroEndColor", "#1B3945");
-            ThemeButton.Content = "☼   Switch to light theme";
+            SetBrush("AppBackground", "#070D0C");
+            SetBrush("PanelBackground", "#0A1411");
+            SetBrush("CardBackground", "#0E1B16");
+            SetBrush("CardRaised", "#14271E");
+            SetBrush("InputBackground", "#08120E");
+            SetBrush("TextPrimary", "#E8F5EC");
+            SetBrush("TextMuted", "#8EA99A");
+            SetBrush("AccentBrush", "#55F59A");
+            SetBrush("AccentStrongBrush", "#22D878");
+            SetBrush("AccentSoftBrush", "#153B29");
+            SetBrush("LineBrush", "#234333");
+            SetBrush("SuccessBrush", "#55F59A");
+            SetBrush("WarningBrush", "#F3C66B");
+            SetColor("HeroStartColor", "#0B1C13");
+            SetColor("HeroEndColor", "#123523");
+            ThemeButton.Content = "Switch to light theme";
         }
         else
         {
@@ -798,7 +798,7 @@ public partial class MainWindow : Window
             SetBrush("WarningBrush", "#A96A1F");
             SetColor("HeroStartColor", "#E5EFF1");
             SetColor("HeroEndColor", "#D8E8F0");
-            ThemeButton.Content = "☾   Switch to dark theme";
+            ThemeButton.Content = "Switch to dark theme";
         }
     }
 
@@ -831,6 +831,14 @@ public partial class MainWindow : Window
         OperationsCountText.Text = _history.Count.ToString();
         SessionsCountText.Text = _sessions.Count.ToString();
         ActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var latestActivity = _history.OrderByDescending(x => x.Timestamp).FirstOrDefault();
+        LatestActivityText.Text = latestActivity is null
+            ? "No operations yet"
+            : $"{latestActivity.Operation} / {latestActivity.FileName}";
+        LatestActivityDetailsText.Text = latestActivity is null
+            ? "Completed operations will appear here."
+            : $"{latestActivity.TimestampText}  /  {latestActivity.Status}";
     }
 
     private static string GetUniquePath(string path)
