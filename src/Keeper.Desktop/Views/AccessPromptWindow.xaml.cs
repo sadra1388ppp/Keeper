@@ -32,8 +32,8 @@ public partial class AccessPromptWindow : Window
         _record = _store.Find(_filePath);
         if (_record is null)
         {
-            // KEEPER may be the default opener for an extension. Unprotected files
-            // are sent straight to the original application saved with that type.
+            // The context-menu command can also be chosen for an unprotected file
+            // of a type KEEPER has seen before. Forward it to the saved normal app.
             var defaultApplication = _store.GetDefaultApplicationForExtension(Path.GetExtension(_filePath));
             if (!TryOpenOriginal(defaultApplication))
                 ErrorText.Text = "NO POLICY FOUND // No saved default application exists for this file type.";

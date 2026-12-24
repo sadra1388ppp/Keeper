@@ -241,7 +241,7 @@ public partial class MainWindow : Window
                 : "The password is saved. Explorer could not register the KEEPER right-click command, but you can select the file here and click 'Open selected file'.";
 
             ShowMessage(
-                "The password record was saved for " + record.FileName + ". " + formatNote + "\\n\\n" +
+                "The password record was saved for " + record.FileName + ". " + formatNote + "\n\n" +
                 "KEEPER did not change Windows' default app or the file icon. Normal double-click continues to open Word or the app already associated with this file type.\\n\\n" +
                 openInstruction,
                 "Password saved");
