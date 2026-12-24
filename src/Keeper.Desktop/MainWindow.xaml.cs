@@ -274,10 +274,14 @@ public partial class MainWindow : Window
                 ? "Because the original extension was kept, Windows' normal double-click still opens the original application. To enter the KEEPER password, select the file in KEEPER and click 'Open selected file'."
                 : "Double-click the .keeper file to open the KEEPER password prompt. After the correct password, the original application opens the file.";
 
+            var associationNote = keepOriginalExtension
+                ? "No Windows file association was changed."
+                : "Only the .keeper association was added after your approval. The default applications for .docx, .pdf, and other original file types were not changed.";
+
             ShowMessage(
                 "The password record was saved for " + record.FileName + ".\n\n" +
                 openInstruction + "\n\n" +
-                "KEEPER changed only the .keeper association after your approval. It did not change the default applications for .docx, .pdf, or other original file types.",
+                associationNote,
                 "Password saved");
 
         }
