@@ -15,6 +15,7 @@
 ## Scope and known bypasses
 
 - The Windows default application and file-type icon remain unchanged. Ordinary double-click continues to open the user's existing default app.
+- At startup, KEEPER removes its previous Open with/default-app registration metadata. If Windows still has KEEPER selected as the default app for an extension, KEEPER reports that extension; the user must select Word (or the previous app) once in Windows Default Apps because Windows protects that setting.
 - The Explorer command is associated with a file type, so it may appear in the right-click menu for other files of that same type, even if those individual files are not protected.
 - Opening the protected path from inside Word/Excel/PDF software, another process, or a direct file API does not trigger the password prompt.
 - Moving or renaming the file breaks the path-based record.

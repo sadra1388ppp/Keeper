@@ -149,11 +149,11 @@
                                             <TextBlock Text="FILE ACCESS ENGINE"
                                                        Foreground="{DynamicResource TextMuted}"
                                                        FontWeight="Bold" FontSize="10"/>
-                                            <TextBlock Text="EXPLORER GATE READY"
+                                            <TextBlock Text="EXPLICIT ACCESS READY"
                                                        Foreground="{DynamicResource WarningBrush}"
                                                        FontSize="21" FontWeight="Bold"
                                                        Margin="0,11,0,8"/>
-                                            <TextBlock Text="Explorer double-clicks can show the KEEPER password window after KEEPER is selected as the default opener for a file type."
+                                            <TextBlock Text="Open protected files through KEEPER without changing the existing default application or file icon."
                                                        Foreground="{DynamicResource TextPrimary}"
                                                        FontSize="12" TextWrapping="Wrap"/>
                                             <Border Height="1" Background="{DynamicResource LineBrush}"
@@ -195,7 +195,7 @@
                                     <StackPanel>
                                         <TextBlock Text="ENGINE STATUS" Foreground="{DynamicResource TextMuted}"
                                                    FontSize="10" FontWeight="Bold"/>
-                                        <TextBlock Text="Explorer gate" FontSize="18" FontWeight="Bold"
+                                        <TextBlock Text="On-demand access" FontSize="18" FontWeight="Bold"
                                                    Foreground="{DynamicResource WarningBrush}" Margin="0,12,0,0"/>
                                     </StackPanel>
                                 </Border>
@@ -424,7 +424,7 @@
                                     Padding="18" MaxWidth="760" HorizontalAlignment="Left">
                                 <StackPanel>
                                     <TextBlock Text="SECURITY STATUS" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="This build gates Windows Explorer double-clicks only. Files opened from inside Word, Excel, PDF readers, or other apps may bypass the prompt. It is not system-wide file access enforcement."
+                                    <TextBlock Text="The password prompt appears only when a file is opened through KEEPER's right-click command or the Open selected file action. Normal double-clicks and opens from inside Word, Excel, PDF readers, or other apps are not intercepted. File contents are not encrypted."
                                                Foreground="{DynamicResource TextMuted}" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,8,0,0"/>
                                 </StackPanel>

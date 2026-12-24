@@ -16,10 +16,20 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
     private bool _protectionRequestInProgress;
+    private IReadOnlyList<string> _legacyDefaultExtensions = Array.Empty<string>();
 
     public MainWindow()
     {
         InitializeComponent();
+
+        try
+        {
+            _legacyDefaultExtensions = WindowsFileAssociation.CleanupLegacyOpenWithRegistration();
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "CleanupLegacyOpenWithRegistration");
+        }
 
         _settings = _dataStore.LoadSettings();
 
@@ -60,9 +70,18 @@ public partial class MainWindow : Window
         MainTabs.SelectedIndex = 0;
         PageTitle.Text = "Dashboard";
         PageSubtitle.Text = "Manage access to your original files.";
-        StatusText.Text = "Shell password gate ready";
+        StatusText.Text = "Explicit file access ready";
         UpdateNavigationState(0);
         ApplyResponsiveLayout();
+
+        if (_legacyDefaultExtensions.Count > 0)
+        {
+            var extensions = string.Join(", ", _legacyDefaultExtensions);
+            ShowMessage(
+                "KEEPER has removed its old default-app registration, but Windows still has KEEPER selected for: " + extensions + ".\n\n" +
+                "To restore the Word icons and normal double-click behavior, open Settings > Apps > Default apps, search each extension (for example .docx), and choose Microsoft Word. This is a Windows-protected setting, so KEEPER will not change it behind your back.",
+                "Restore normal Windows file associations");
+        }
     }
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)

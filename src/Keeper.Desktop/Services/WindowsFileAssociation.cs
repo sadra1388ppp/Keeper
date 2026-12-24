@@ -54,6 +54,80 @@ public static class WindowsFileAssociation
         SHChangeNotify(AssociationChanged, 0, IntPtr.Zero, IntPtr.Zero);
     }
 
+    /// <summary>
+    /// Removes the previous version's Open with and Default Apps registrations.
+    /// Windows protects the current per-extension UserChoice value, so this method
+    /// reports any extension still assigned to KEEPER instead of rewriting it.
+    /// </summary>
+    public static IReadOnlyList<string> CleanupLegacyOpenWithRegistration()
+    {
+        if (!OperatingSystem.IsWindows())
+            return Array.Empty<string>();
+
+        var keeperDefaultExtensions = new List<string>();
+        using (var classes = Registry.CurrentUser.OpenSubKey(@"Software\Classes", writable: true))
+        {
+            foreach (var extension in classes?.GetSubKeyNames()
+                         .Where(name => name.StartsWith(".", StringComparison.Ordinal))
+                         .ToArray() ?? Array.Empty<string>())
+            {
+                var currentApplication = GetDefaultApplication(extension);
+                if (!string.IsNullOrWhiteSpace(currentApplication) && IsCurrentExecutable(currentApplication))
+                    keeperDefaultExtensions.Add(extension);
+
+                var openWithPath = $@"Software\Classes\{extension}\OpenWithProgids";
+                var removeEmptyOpenWithKey = false;
+                using (var openWith = Registry.CurrentUser.OpenSubKey(openWithPath, writable: true))
+                {
+                    if (openWith is not null)
+                    {
+                        openWith.DeleteValue("Keeper.PasswordProtectedFile", throwOnMissingValue: false);
+                        removeEmptyOpenWithKey = openWith.ValueCount == 0 && openWith.SubKeyCount == 0;
+                    }
+                }
+
+                if (removeEmptyOpenWithKey)
+                    Registry.CurrentUser.DeleteSubKey(openWithPath, throwOnMissingSubKey: false);
+            }
+        }
+
+        using (var registeredApplications = Registry.CurrentUser.OpenSubKey(
+                   @"Software\RegisteredApplications", writable: true))
+        {
+            registeredApplications?.DeleteValue("KEEPER", throwOnMissingValue: false);
+        }
+
+        Registry.CurrentUser.DeleteSubKeyTree(
+            @"Software\KEEPER\Capabilities", throwOnMissingSubKey: false);
+
+        var executableNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var processPath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(processPath))
+            executableNames.Add(Path.GetFileName(processPath));
+
+        var assemblyPath = Assembly.GetEntryAssembly()?.Location;
+        if (!string.IsNullOrWhiteSpace(assemblyPath))
+            executableNames.Add(Path.GetFileName(assemblyPath));
+
+        foreach (var executableName in executableNames)
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(
+                $@"Software\Classes\Applications\{executableName}", throwOnMissingSubKey: false);
+        }
+
+        if (keeperDefaultExtensions.Count == 0)
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(
+                @"Software\Classes\Keeper.PasswordProtectedFile", throwOnMissingSubKey: false);
+        }
+
+        SHChangeNotify(AssociationChanged, 0, IntPtr.Zero, IntPtr.Zero);
+        return keeperDefaultExtensions
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(extension => extension, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
     public static bool IsCurrentExecutable(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
