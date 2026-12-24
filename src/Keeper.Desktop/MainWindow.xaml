@@ -58,14 +58,21 @@
                             <TextBlock Text="Decrypt files" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="3"
+                    <Button x:Name="FileProtectionNav" Style="{StaticResource NavigationButton}" Tag="3"
+                            Click="Navigate_Click" HorizontalContentAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="▣" FontSize="17" Width="30" VerticalAlignment="Center"/>
+                            <TextBlock Text="File protection" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="4"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="◷" FontSize="18" Width="30" VerticalAlignment="Center"/>
                             <TextBlock Text="Activity" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="SettingsNav" Style="{StaticResource NavigationButton}" Tag="4"
+                    <Button x:Name="SettingsNav" Style="{StaticResource NavigationButton}" Tag="5"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="⚙" FontSize="17" Width="30" VerticalAlignment="Center"/>
@@ -533,6 +540,36 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- FILE PROTECTION -->
+                <TabItem>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,4,0,16">
+                            <Border Style="{StaticResource CardSurface}" Padding="22">
+                                <StackPanel>
+                                    <TextBlock Text="WINDOWS FILE PROTECTION"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               FontSize="10" FontWeight="Bold"/>
+                                    <TextBlock Text="Protection engine is not installed"
+                                               FontSize="20" FontWeight="SemiBold"
+                                               Margin="0,12,0,6"/>
+                                    <TextBlock Text="This is the management area for password-protected files and folders. The Windows service and filesystem driver are not part of this build yet."
+                                               Foreground="{DynamicResource TextMuted}"
+                                               FontSize="12" TextWrapping="Wrap"
+                                               MaxWidth="720"/>
+                                    <Border Background="{DynamicResource InputBackground}"
+                                            BorderBrush="{DynamicResource LineBrush}"
+                                            BorderThickness="1" CornerRadius="8"
+                                            Padding="12" Margin="0,18,0,0">
+                                        <TextBlock Text="No files are protected by this preview. Your files have not been changed."
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="12" TextWrapping="Wrap"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </ScrollViewer>
                 </TabItem>
 
