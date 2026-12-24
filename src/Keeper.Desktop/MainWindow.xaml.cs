@@ -3,13 +3,16 @@ using System.Windows;
 using System.Windows.Controls;
 using Keeper.Desktop.Models;
 using Keeper.Desktop.Services;
+using Microsoft.Win32;
 
 namespace Keeper.Desktop;
 
 public partial class MainWindow : Window
 {
     private readonly LocalDataStore _dataStore = new();
+    private readonly FileProtectionStore _protectionStore = new();
     private readonly ObservableCollection<ActivityEntry> _history = [];
+    private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
 
     public MainWindow()
@@ -25,7 +28,11 @@ public partial class MainWindow : Window
             _history.Add(item);
         }
 
+        foreach (var record in _protectionStore.GetAll())
+            _protectedFiles.Add(record);
+
         ActivityGrid.ItemsSource = _history;
+        ProtectedFilesList.ItemsSource = _protectedFiles;
 
         ApplyTheme();
         RefreshDashboard();
@@ -49,7 +56,7 @@ public partial class MainWindow : Window
         MainTabs.SelectedIndex = 0;
         PageTitle.Text = "Dashboard";
         PageSubtitle.Text = "Manage access to your original files.";
-        StatusText.Text = "Protection engine inactive";
+        StatusText.Text = "Shell password gate ready";
         UpdateNavigationState(0);
         ApplyResponsiveLayout();
     }
@@ -87,7 +94,7 @@ public partial class MainWindow : Window
         var page = index switch
         {
             0 => ("Dashboard", "Manage access to your original files."),
-            1 => ("File passwords", "Password access for files in their original format."),
+            1 => ("Protect File", "Set an Explorer double-click password for an original file."),
             2 => ("Activity", "A local record of file-access events."),
             _ => ("Settings", "Adjust KEEPER for this computer.")
         };
@@ -100,9 +107,150 @@ public partial class MainWindow : Window
     private void UpdateNavigationState(int selectedIndex)
     {
         DashboardNav.Style = (Style)FindResource(selectedIndex == 0 ? "NavigationButtonActive" : "NavigationButton");
-        FilePasswordsNav.Style = (Style)FindResource(selectedIndex == 1 ? "NavigationButtonActive" : "NavigationButton");
+        ProtectFileNav.Style = (Style)FindResource(selectedIndex == 1 ? "NavigationButtonActive" : "NavigationButton");
         ActivityNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
         SettingsNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
+    }
+
+    private void BrowseProtectFile_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "Choose an original file to protect",
+            Multiselect = false,
+            CheckFileExists = true
+        };
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            SelectedFilePath.Text = Path.GetFullPath(dialog.FileName);
+            ProtectResultText.Text = "Selected file: " + Path.GetFileName(dialog.FileName);
+        }
+    }
+
+    private void ProtectPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        PasswordStrengthText.Text = PasswordTools.Describe(ProtectPassword.Password);
+    }
+
+    private void ProtectSelectedFile_Click(object sender, RoutedEventArgs e)
+    {
+        var filePath = SelectedFilePath.Text.Trim();
+        var password = ProtectPassword.Password;
+        var confirmation = ConfirmProtectPassword.Password;
+
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            ShowMessage("Choose an existing file first.");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            ShowMessage("Enter a password for this file.");
+            ProtectPassword.Focus();
+            return;
+        }
+
+        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
+        {
+            ShowMessage("The password and confirmation do not match.");
+            ConfirmProtectPassword.Focus();
+            return;
+        }
+
+        var extension = Path.GetExtension(filePath);
+        var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(extension)
+                                 ?? WindowsFileAssociation.GetDefaultApplication(extension);
+
+        if (string.IsNullOrWhiteSpace(defaultApplication) || !File.Exists(defaultApplication))
+        {
+            ShowMessage(
+                "KEEPER could not identify a desktop application currently associated with this file type. Set a default app for this extension in Windows, then try again.",
+                "Default application not found");
+            return;
+        }
+
+        if (WindowsFileAssociation.IsCurrentExecutable(defaultApplication))
+        {
+            ShowMessage(
+                "Windows currently routes this extension to KEEPER, but no original application was saved for it. Temporarily set Word, Excel, your PDF reader, or the correct app as the Windows default for this extension, then register the first protected file. After that, you can choose KEEPER as the default opener.",
+                "Original application is not known");
+            return;
+        }
+
+        try
+        {
+            WindowsFileAssociation.RegisterOpenWith(extension);
+            _protectionStore.Protect(filePath, password, defaultApplication);
+
+            AddHistory("Lock file", Path.GetFileName(filePath), "Registered");
+            ReloadProtectedFiles();
+
+            ProtectPassword.Clear();
+            ConfirmProtectPassword.Clear();
+            PasswordStrengthText.Text = "Password strength: not set";
+
+            ProtectResultText.Text =
+                "Password registered. The original file was not modified. Set KEEPER as the default opener for " +
+                extension + " in Windows to show the small password window on double-click.";
+
+            SetStatus("File password registered.");
+
+            MessageBox.Show(
+                this,
+                "The password record was saved and KEEPER was added to Windows' Open with list.\n\n" +
+                "To trigger the small password window on double-click, right-click a file with this extension, " +
+                "choose Open with, select KEEPER, and choose Always. Windows applies that choice to the whole " +
+                "file extension, not just this one file. Unprotected files of the same type are forwarded to " +
+                "their saved default application.\n\n" +
+                "Important: opening a protected path from inside another application can bypass this Explorer " +
+                "gate. This is not system-wide file access enforcement.",
+                "File registered with KEEPER",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception exception)
+        {
+            ShowMessage("The file was not registered. " + exception.Message, "Protection setup failed");
+            SetStatus("Could not register file password.");
+        }
+    }
+
+    private void RemoveProtection_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProtectedFilesList.SelectedItem is not ProtectedFileRecord selected)
+        {
+            ShowMessage("Select a file from the protected files list first.");
+            return;
+        }
+
+        if (MessageBox.Show(
+                this,
+                "Remove the KEEPER password record for " + selected.FileName + "? The original file will not be changed.",
+                "Remove file password",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        if (_protectionStore.Remove(selected.FilePath))
+        {
+            AddHistory("Unlock file", selected.FileName, "Removed");
+            ReloadProtectedFiles();
+            SetStatus("File password record removed.");
+            ProtectResultText.Text = "The KEEPER password record was removed. The original file was left unchanged.";
+        }
+    }
+
+    private void ReloadProtectedFiles()
+    {
+        _protectedFiles.Clear();
+        foreach (var record in _protectionStore.GetAll())
+            _protectedFiles.Add(record);
+
+        RefreshDashboard();
     }
 
     private void ToggleTheme_Click(object sender, RoutedEventArgs e)
@@ -131,27 +279,37 @@ public partial class MainWindow : Window
         SetStatus("Activity history cleared.");
     }
 
+    private void AddHistory(string operation, string fileName, string status)
+    {
+        _history.Insert(0, new ActivityEntry
+        {
+            Timestamp = DateTime.Now,
+            Operation = operation,
+            FileName = fileName,
+            Status = status
+        });
+
+        while (_history.Count > 250)
+            _history.RemoveAt(_history.Count - 1);
+
+        _dataStore.SaveHistory(_history);
+        RefreshDashboard();
+    }
+
     private void RefreshDashboard()
     {
-        var latestEventByFile = _history
-            .GroupBy(entry => entry.FileName, StringComparer.OrdinalIgnoreCase)
-            .Select(group => group.OrderByDescending(entry => entry.Timestamp).First());
-
-        var lockedFiles = latestEventByFile.Count(entry =>
-            entry.Operation == "Lock file" && entry.Status == "Completed");
-
-        ProtectedFilesCountText.Text = lockedFiles.ToString();
+        ProtectedFilesCountText.Text = _protectionStore.GetAll().Count.ToString();
         AccessEventsCountText.Text = _history.Count.ToString();
         ActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var latest = _history.OrderByDescending(entry => entry.Timestamp).FirstOrDefault();
         LatestActivityText.Text = latest is null
             ? "No file-access events yet"
-            : $"{latest.Operation} / {latest.FileName}";
+            : latest.Operation + " / " + latest.FileName;
 
         LatestActivityDetailsText.Text = latest is null
-            ? "File access events will appear here after the protection engine is available."
-            : $"{latest.TimestampText}  /  {latest.Status}";
+            ? "File-access events will appear here."
+            : latest.TimestampText + "  /  " + latest.Status;
     }
 
     private static bool IsFileAccessEvent(ActivityEntry entry)
@@ -218,6 +376,11 @@ public partial class MainWindow : Window
     private void SetStatus(string message)
     {
         StatusText.Text = message;
+    }
+
+    private void ShowMessage(string message, string title = "KEEPER")
+    {
+        MessageBox.Show(this, message, title, MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)

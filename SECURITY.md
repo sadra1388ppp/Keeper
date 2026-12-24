@@ -1,22 +1,25 @@
 # KEEPER security status
 
-## Current release
+## Current build
 
-The current build is a user-interface foundation only. It does **not** apply password protection to files and does not intercept Windows file-open or file-read requests.
+The current build implements a **Windows Explorer/Shell double-click gate** for files registered through KEEPER.
 
-Do not rely on this build to restrict access to private or sensitive files. A password box displayed by a desktop application is not sufficient protection: another application or process may access the original file path without opening KEEPER.
+- KEEPER stores a salted PBKDF2-HMAC-SHA256 password verifier in the current user's local application data.
+- The original file contents are not encrypted or rewritten.
+- Windows file associations are per extension. If KEEPER is selected as the default opener for an extension, all files with that extension are routed through KEEPER when opened from Explorer.
+- After successful password verification, KEEPER starts the previously saved desktop application with the original file path.
 
-## Requirements before file protection can be claimed
+## Limitations
 
-A future release must include and validate a Windows file-system enforcement component and its companion user-mode service. The implementation must be tested against:
+This is not operating-system-wide file access enforcement. Another application can open the same path directly through its own Open dialog or file APIs without going through the Windows Shell association. Moving or renaming the file also breaks its path-based record. The local policy file can be deleted or modified by the same Windows user.
 
-- Opening files from File Explorer and from inside applications.
-- Direct path access, file previews, background indexing, and memory-mapped access.
-- Concurrent access from multiple applications and Windows sessions.
-- Incorrect passwords, expired access grants, service failure, and system restart.
-- Driver installation, update, removal, and Windows security requirements.
+**Do not rely on this build to protect confidential, sensitive, or otherwise important data from another process or user with access to the computer.** A password prompt in a Shell association is not a substitute for file-system enforcement.
 
-A file must not be presented as protected until enforcement has been confirmed for that exact file.
+## Requirements for full protection
+
+A future release needs a properly designed and tested Windows file-system minifilter driver plus a companion user-mode service. The minifilter must enforce access at the file-system I/O boundary, and the service must manage password verification and access grants. Driver signing, installation, recovery, update, and removal must be handled before the feature can be described as system-wide protection.
+
+The kernel driver must not display UI. It should communicate with the user-mode service through documented Filter Manager communication mechanisms.
 
 ## Reporting
 

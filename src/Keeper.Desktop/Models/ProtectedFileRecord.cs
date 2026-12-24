@@ -1,0 +1,13 @@
+namespace Keeper.Desktop.Models;
+
+public sealed class ProtectedFileRecord
+{
+    public string FilePath { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public string Extension { get; set; } = string.Empty;
+    public string SaltBase64 { get; set; } = string.Empty;
+    public string PasswordHashBase64 { get; set; } = string.Empty;
+    public int Iterations { get; set; } = 600_000;
+    public string DefaultApplicationPath { get; set; } = string.Empty;
+    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+}

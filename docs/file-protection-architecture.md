@@ -1,41 +1,46 @@
-# Native file password protection
+# KEEPER file password architecture
 
-## Product requirement
+## Current implementation: Explorer/Shell gate
 
-KEEPER is intended to place a password gate in front of an ordinary file without changing the file's visible path, name, extension, or format. A DOCX remains a DOCX, a PDF remains a PDF, and successful access should allow the normal application to open the original path.
+The current product behavior is deliberately limited to the Windows Shell open route.
 
-The user must not have to create a separate KEEPER package or manually restore a file before opening it.
+1. The user selects an existing file in the **Protect File** page and enters a password.
+2. KEEPER derives a verifier using PBKDF2-HMAC-SHA256 with a random salt. It stores the verifier, the canonical file path, the extension, and the original default application executable path in a local policy file.
+3. KEEPER does not read or modify the original file contents. No package, alternate extension, temporary decrypted copy, or manual restore step is created.
+4. KEEPER adds itself to the Windows **Open with** list for the extension. Windows still requires the user to choose KEEPER as the default app if they want double-clicks routed through it.
+5. The registered command starts KEEPER with `--open-file <path>`. The app creates only the small `AccessPromptWindow`; it does not create the main dashboard.
+6. If the file has a policy record, a correct password starts the saved default application with the original path. Incorrect passwords keep the application from launching that file.
+7. If KEEPER is the default opener for an unprotected file of that extension, it forwards the file directly to the saved original application.
+8. Removing a password deletes the local password record but leaves the file and the saved extension-to-application mapping intact.
 
-## Why a desktop prompt is insufficient
+## Scope and known bypasses
 
-A WPF application can ask for a password when the user opens a file through KEEPER. However, that does not protect the original path. Word, Excel, a PDF reader, a preview handler, an indexing service, or another process may try to open the same file directly.
+- Windows file associations are per extension, not per file. Choosing KEEPER for `.docx` routes all `.docx` Shell opens through KEEPER.
+- An application can open the same path through its own Open dialog or file APIs without using the Shell association. This does not trigger the password prompt.
+- Moving or renaming the file breaks the path-based record.
+- The local metadata file is not protected against the current Windows user deleting or changing it.
+- The file contents are not encrypted. This build is a convenience gate for Explorer double-clicks, not an access-control boundary for sensitive data.
 
-Registering KEEPER as the default application for selected extensions has the same limitation: applications can open paths without going through the Shell association.
+## Future requirement: system-wide enforcement without changing file contents
 
-For that reason, a password prompt must be backed by operating-system-level access enforcement. The application must never label a file as protected merely because it has displayed a dialog or stored a password setting.
+To protect a file from direct opens by arbitrary applications while retaining its original path and format, KEEPER needs a Windows file-system minifilter driver and companion user-mode service.
 
-## Intended Windows architecture
+The intended architecture is:
 
-1. **Desktop application** — lets the user select original files, set or change an access password, review protected-file status, and respond to access requests.
-2. **User-mode service** — owns the protected-file policy database, verifies password attempts using a salted one-way password verifier, manages authenticated access grants, and communicates with the driver. Passwords must not be stored in plain text.
-3. **Windows file-system minifilter driver** — checks file open requests for paths registered as protected and denies unauthorized access before the requesting application can read the file.
-4. **Driver/service communication** — uses a narrowly scoped, authenticated communication channel. The kernel component must not display UI; password prompts belong in the user-mode application/service.
-5. **Access grants** — must be scoped and time-limited. The implementation must account for the target application and the child/background processes it legitimately uses, without granting unrestricted access to every process.
+1. **Desktop application** — select files, set or change passwords, review protected-file status, and respond to access requests.
+2. **User-mode service** — maintain protected-file policy, verify salted password verifiers, display the small password prompt when the filter requests authorization, and manage narrowly scoped access grants.
+3. **Windows file-system minifilter** — register for the relevant file I/O operations and deny unauthorized access before requests reach the file system.
+4. **Filter/service communication** — use documented Filter Manager communication ports. The kernel component must not display UI or synchronously wait on arbitrary user-interface work without a carefully designed request lifecycle.
+5. **Access-grant policy** — scope grants to the intended file and process/session, account for child processes and memory-mapped access, and expire grants predictably.
 
-The original file remains at its original path and retains its normal file format. KEEPER does not need a custom file extension or a manual open/restore step.
+The minifilter model is the Windows-supported model for new file-system filter drivers. It supports pre-operation and post-operation callbacks, while Filter Manager communication ports provide a documented user-mode/kernel-mode messaging path. See the Microsoft documentation linked below.
 
-## Security and reliability requirements
+## Required validation before claiming full protection
 
-- Handle direct path opens, Shell opens, application file dialogs, previews, memory-mapped files, and concurrent opens.
-- Fail closed when the enforcement component is unavailable; never silently bypass a protection rule.
-- Protect policy data and password verifiers with appropriate Windows ACLs.
-- Define behavior for administrator accounts, system services, backups, recovery, and file ownership. A local administrator may have ways to take ownership or remove a driver, so the product must explain its threat model.
-- Avoid deadlocks and user-interface calls from kernel code. The driver should communicate a pending request to a user-mode service using documented filter-manager mechanisms.
-- Require a properly signed and installable driver package, plus a clean uninstall and recovery path.
-- Verify that every supported file path and access scenario is actually blocked before reporting a file as protected.
+- Direct path opens, Explorer opens, application file dialogs, previews, indexing, memory-mapped files, and concurrent access.
+- Incorrect password, service crash, driver unload, sleep/resume, sign-out, and restart.
+- Administrator and recovery behavior, backups, file ownership, and alternate data paths.
+- Correct driver signing, supported Windows versions, install/update/uninstall, and a recovery route.
+- File content, path, extension, and format remain intact after protection is enabled and removed.
 
-## Current status
-
-The package-based workflow, conversion screens, related services, and old tests have been removed from the repository.
-
-The desktop UI is only a foundation. The minifilter driver, user-mode service, password policy storage, and enforcement tests are **not implemented**. This repository must not currently be used as a file security barrier.
+The minifilter, service, and system-wide enforcement tests are **not implemented in this repository yet**.

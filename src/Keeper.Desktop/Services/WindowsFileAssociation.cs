@@ -1,0 +1,146 @@
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32;
+
+namespace Keeper.Desktop.Services;
+
+/// <summary>
+/// Adds KEEPER to Windows' "Open with" list for a file extension.
+/// The user still chooses whether to make KEEPER the default opener.
+/// </summary>
+public static class WindowsFileAssociation
+{
+    private const string ProgramId = "Keeper.PasswordProtectedFile";
+    private const uint AssociationChanged = 0x08000000;
+
+    public static void RegisterOpenWith(string extension)
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Windows file associations are available only on Windows.");
+
+        if (string.IsNullOrWhiteSpace(extension))
+            throw new ArgumentException("A file extension is required.", nameof(extension));
+
+        if (!extension.StartsWith(".", StringComparison.Ordinal))
+            extension = "." + extension;
+
+        extension = extension.ToLowerInvariant();
+
+        var executablePath = GetCurrentExecutablePath();
+        var executableName = Path.GetFileName(executablePath);
+        var openCommand = $"\"{executablePath}\" --open-file \"%1\"";
+
+        using (var program = Registry.CurrentUser.CreateSubKey(
+                   @"Software\Classes\" + ProgramId,
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not register the KEEPER file handler."))
+        {
+            program.SetValue(string.Empty, "KEEPER password gate", RegistryValueKind.String);
+            program.SetValue("FriendlyTypeName", "KEEPER password gate", RegistryValueKind.String);
+        }
+
+        using (var command = Registry.CurrentUser.CreateSubKey(
+                   @"Software\Classes\" + ProgramId + @"\shell\open\command",
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not register the KEEPER open command."))
+        {
+            command.SetValue(string.Empty, openCommand, RegistryValueKind.String);
+        }
+
+        using (var openWith = Registry.CurrentUser.CreateSubKey(
+                   $@"Software\Classes\{extension}\OpenWithProgids",
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not add KEEPER to the Open with list."))
+        {
+            openWith.SetValue(ProgramId, string.Empty, RegistryValueKind.String);
+        }
+
+        using (var application = Registry.CurrentUser.CreateSubKey(
+                   $@"Software\Classes\Applications\{executableName}\shell\open\command",
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not register the KEEPER application command."))
+        {
+            application.SetValue(string.Empty, openCommand, RegistryValueKind.String);
+        }
+
+        using (var supportedTypes = Registry.CurrentUser.CreateSubKey(
+                   $@"Software\Classes\Applications\{executableName}\SupportedTypes",
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not register supported file types."))
+        {
+            supportedTypes.SetValue(extension, string.Empty, RegistryValueKind.String);
+        }
+
+        SHChangeNotify(AssociationChanged, 0, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    public static bool IsCurrentExecutable(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        try
+        {
+            return string.Equals(
+                Path.GetFullPath(path),
+                GetCurrentExecutablePath(),
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static string? GetDefaultApplication(string extension)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(extension))
+            return null;
+
+        uint length = 0;
+        var result = AssocQueryString(0, 2, extension, null, null, ref length);
+        if (length == 0 || (result != 0 && result != unchecked((int)0x8007007A)))
+            return null;
+
+        var buffer = new StringBuilder((int)length);
+        result = AssocQueryString(0, 2, extension, null, buffer, ref length);
+        if (result != 0)
+            return null;
+
+        var executable = buffer.ToString().Trim('"');
+        return File.Exists(executable) ? Path.GetFullPath(executable) : null;
+    }
+
+    private static string GetCurrentExecutablePath()
+    {
+        var processPath = Environment.ProcessPath;
+        if (!string.IsNullOrWhiteSpace(processPath) &&
+            !string.Equals(Path.GetFileNameWithoutExtension(processPath), "dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            return Path.GetFullPath(processPath);
+        }
+
+        var assemblyPath = Assembly.GetEntryAssembly()?.Location;
+        if (string.IsNullOrWhiteSpace(assemblyPath) || !File.Exists(assemblyPath))
+            throw new InvalidOperationException("Could not locate the KEEPER desktop executable.");
+
+        return Path.GetFullPath(assemblyPath);
+    }
+
+    [DllImport("Shlwapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int AssocQueryString(
+        int flags,
+        int associationString,
+        string association,
+        string? extra,
+        StringBuilder? output,
+        ref uint outputLength);
+
+    [DllImport("shell32.dll")]
+    private static extern void SHChangeNotify(
+        uint eventId,
+        uint flags,
+        IntPtr item1,
+        IntPtr item2);
+}

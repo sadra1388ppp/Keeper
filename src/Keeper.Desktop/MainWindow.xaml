@@ -47,11 +47,11 @@
                             <TextBlock Text="Dashboard" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="FilePasswordsNav" Style="{StaticResource NavigationButton}" Tag="1"
+                    <Button x:Name="ProtectFileNav" Style="{StaticResource NavigationButton}" Tag="1"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="▣" FontSize="17" Width="30" VerticalAlignment="Center"/>
-                            <TextBlock Text="File passwords" VerticalAlignment="Center"/>
+                            <TextBlock Text="Protect File" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="2"
@@ -94,7 +94,7 @@
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="7" Height="7" Fill="{DynamicResource WarningBrush}"
                                  VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock x:Name="StatusText" Text="Protection engine inactive"
+                        <TextBlock x:Name="StatusText" Text="Shell password gate ready"
                                    FontSize="11" Foreground="{DynamicResource TextPrimary}"
                                    VerticalAlignment="Center"/>
                     </StackPanel>
@@ -149,16 +149,16 @@
                                             <TextBlock Text="FILE ACCESS ENGINE"
                                                        Foreground="{DynamicResource TextMuted}"
                                                        FontWeight="Bold" FontSize="10"/>
-                                            <TextBlock Text="NOT ACTIVE"
+                                            <TextBlock Text="EXPLORER GATE READY"
                                                        Foreground="{DynamicResource WarningBrush}"
                                                        FontSize="21" FontWeight="Bold"
                                                        Margin="0,11,0,8"/>
-                                            <TextBlock Text="The Windows-level component required to enforce file passwords has not been added yet."
+                                            <TextBlock Text="Explorer double-clicks can show the KEEPER password window after KEEPER is selected as the default opener for a file type."
                                                        Foreground="{DynamicResource TextPrimary}"
                                                        FontSize="12" TextWrapping="Wrap"/>
                                             <Border Height="1" Background="{DynamicResource LineBrush}"
                                                     Margin="0,16,0,12"/>
-                                            <TextBlock Text="No files are currently protected by KEEPER."
+                                            <TextBlock Text="Registered files are listed in Protect File. This gate does not block opens from inside other apps."
                                                        Foreground="{DynamicResource TextMuted}"
                                                        FontSize="11" FontWeight="SemiBold"
                                                        TextWrapping="Wrap"/>
@@ -195,7 +195,7 @@
                                     <StackPanel>
                                         <TextBlock Text="ENGINE STATUS" Foreground="{DynamicResource TextMuted}"
                                                    FontSize="10" FontWeight="Bold"/>
-                                        <TextBlock Text="Inactive" FontSize="22" FontWeight="Bold"
+                                        <TextBlock Text="Explorer gate" FontSize="18" FontWeight="Bold"
                                                    Foreground="{DynamicResource WarningBrush}" Margin="0,12,0,0"/>
                                     </StackPanel>
                                 </Border>
@@ -235,45 +235,110 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <!-- FILE PASSWORDS -->
+                <!-- PROTECT FILE -->
                 <TabItem>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="0,4,0,16">
-                            <Border Style="{StaticResource CardSurface}" Padding="24">
+                        <Grid Margin="0,4,0,16">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.05*"/>
+                                <ColumnDefinition Width="0.95*"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0" Style="{StaticResource CardSurface}" Margin="0,0,9,0">
                                 <StackPanel>
-                                    <TextBlock Text="PASSWORDS FOR ORIGINAL FILES"
+                                    <TextBlock Text="PROTECT AN ORIGINAL FILE"
                                                Foreground="{DynamicResource AccentBrush}"
                                                FontSize="10" FontWeight="Bold"/>
-                                    <TextBlock Text="Keep the file as it is."
-                                               FontSize="25" FontWeight="Bold"
+                                    <TextBlock Text="Add a password"
                                                Foreground="{DynamicResource TextPrimary}"
-                                               Margin="0,12,0,6"/>
-                                    <TextBlock Text="This is the only protection workflow planned for KEEPER: choose an ordinary file, assign a password, and keep the same file name, extension, and format. When someone opens it, access must be checked before the application can read it."
+                                               FontSize="23" FontWeight="Bold"
+                                               Margin="0,10,0,5"/>
+                                    <TextBlock Text="Choose a file and assign its access password. KEEPER stores only password-verification data; the original file contents and format are not changed."
                                                Foreground="{DynamicResource TextMuted}"
-                                               FontSize="13" TextWrapping="Wrap"
-                                               MaxWidth="820" Margin="0,0,0,18"/>
-                                    <Border Background="{DynamicResource InputBackground}"
-                                            BorderBrush="{DynamicResource LineBrush}"
-                                            BorderThickness="1" CornerRadius="10" Padding="17">
-                                        <StackPanel>
-                                            <TextBlock Text="CURRENT BUILD"
-                                                       Foreground="{DynamicResource TextMuted}"
-                                                       FontSize="10" FontWeight="Bold"/>
-                                            <TextBlock Text="File password enforcement is not implemented yet."
-                                                       Foreground="{DynamicResource WarningBrush}"
-                                                       FontSize="17" FontWeight="SemiBold"
-                                                       Margin="0,8,0,7"/>
-                                            <TextBlock Text="The previous package workflow and its screens have been removed. This page does not claim to protect a file. A Windows file-system component is required so that opening the original file from Explorer, Word, Excel, or another application is checked consistently."
-                                                       Foreground="{DynamicResource TextPrimary}"
-                                                       FontSize="12" TextWrapping="Wrap"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <TextBlock Text="No file is renamed, copied into a new format, or changed by this screen."
+                                               FontSize="12" TextWrapping="Wrap" Margin="0,0,0,18"/>
+
+                                    <TextBlock Text="FILE TO PROTECT" Foreground="{DynamicResource TextPrimary}"
+                                               FontWeight="SemiBold" FontSize="11"/>
+                                    <Grid Margin="0,4,0,14">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="SelectedFilePath" IsReadOnly="True"
+                                                 Height="43" Margin="0" Padding="10,4"
+                                                 VerticalContentAlignment="Center"
+                                                 ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                        <Button Grid.Column="1" Content="Browse"
+                                                Style="{StaticResource SecondaryButton}"
+                                                Click="BrowseProtectFile_Click"
+                                                Height="43" Padding="13,8" Margin="8,0,0,0"/>
+                                    </Grid>
+
+                                    <TextBlock Text="PASSWORD" Foreground="{DynamicResource TextPrimary}"
+                                               FontWeight="SemiBold" FontSize="11"/>
+                                    <PasswordBox x:Name="ProtectPassword"
+                                                 Height="43" Margin="0,4,0,4" Padding="10,7"
+                                                 PasswordChanged="ProtectPassword_Changed"/>
+                                    <TextBlock x:Name="PasswordStrengthText"
+                                               Text="Password strength: not set"
                                                Foreground="{DynamicResource TextMuted}"
-                                               FontSize="11" Margin="0,16,0,0"/>
+                                               FontSize="10" Margin="1,2,0,12"/>
+
+                                    <TextBlock Text="CONFIRM PASSWORD" Foreground="{DynamicResource TextPrimary}"
+                                               FontWeight="SemiBold" FontSize="11"/>
+                                    <PasswordBox x:Name="ConfirmProtectPassword"
+                                                 Height="43" Margin="0,4,0,4" Padding="10,7"/>
+
+                                    <Button Content="PROTECT SELECTED FILE"
+                                            Click="ProtectSelectedFile_Click"
+                                            MinHeight="46" Margin="0,18,0,0"
+                                            FontWeight="Bold" FontSize="12"/>
+                                    <TextBlock x:Name="ProtectResultText"
+                                               Text="The file itself will not be renamed, replaced, deleted, or encrypted."
+                                               Foreground="{DynamicResource TextMuted}"
+                                               FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
                                 </StackPanel>
                             </Border>
-                        </StackPanel>
+
+                            <Border Grid.Column="1" Style="{StaticResource CardSurface}" Margin="9,0,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="PROTECTED FILES" Style="{StaticResource SectionTitle}"
+                                               Margin="0,0,0,5"/>
+                                    <TextBlock Text="Files registered with KEEPER on this computer."
+                                               Foreground="{DynamicResource TextMuted}"
+                                               FontSize="11" TextWrapping="Wrap" Margin="0,0,0,14"/>
+                                    <ListBox x:Name="ProtectedFilesList" Height="360"
+                                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding FileName}"
+                                                               Foreground="{DynamicResource TextPrimary}"
+                                                               FontWeight="SemiBold" FontSize="12"/>
+                                                    <TextBlock Text="{Binding FilePath}"
+                                                               Foreground="{DynamicResource TextMuted}"
+                                                               FontSize="9" TextWrapping="Wrap"
+                                                               Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <Button Content="Remove password"
+                                            Click="RemoveProtection_Click"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Stretch" Margin="0,12,0,0"
+                                            MinHeight="42"/>
+                                    <Border Background="{DynamicResource.InputBackground}"
+                                            BorderBrush="{DynamicResource.LineBrush}"
+                                            BorderThickness="1" CornerRadius="9" Padding="12"
+                                            Margin="0,18,0,0">
+                                        <TextBlock Text="Explorer double-click gate only: after registering KEEPER, choose it as the default opener for this extension. All files with that extension pass through KEEPER; unprotected files are forwarded to their saved app. Opening from inside another app, or moving/renaming the protected file, can bypass this path-based gate. Full system-wide blocking requires a Windows file-system driver."
+                                                   Foreground="{DynamicResource TextMuted}"
+                                                   FontSize="10" TextWrapping="Wrap"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </ScrollViewer>
                 </TabItem>
 
@@ -336,7 +401,7 @@
                                     Padding="18" MaxWidth="760" HorizontalAlignment="Left">
                                 <StackPanel>
                                     <TextBlock Text="SECURITY STATUS" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="KEEPER does not currently enforce passwords on ordinary files. Do not rely on this build to restrict access to private documents."
+                                    <TextBlock Text="This build gates Windows Explorer double-clicks only. Files opened from inside Word, Excel, PDF readers, or other apps may bypass the prompt. It is not system-wide file access enforcement."
                                                Foreground="{DynamicResource TextMuted}" FontSize="12"
                                                TextWrapping="Wrap" Margin="0,8,0,0"/>
                                 </StackPanel>
