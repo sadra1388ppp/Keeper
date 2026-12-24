@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ActivityEntry> _history = [];
     private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
+    private bool _protectionRequestInProgress;
 
     public MainWindow()
     {
@@ -135,52 +136,65 @@ public partial class MainWindow : Window
 
     private void ProtectSelectedFile_Click(object sender, RoutedEventArgs e)
     {
-        var filePath = SelectedFilePath.Text.Trim();
-        var password = ProtectPassword.Password;
-        var confirmation = ConfirmProtectPassword.Password;
-
-        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
-        {
-            ShowMessage("Choose an existing file first.");
+        if (_protectionRequestInProgress)
             return;
-        }
 
-        if (string.IsNullOrWhiteSpace(password))
-        {
-            ShowMessage("Enter a password for this file.");
-            ProtectPassword.Focus();
-            return;
-        }
-
-        if (!string.Equals(password, confirmation, StringComparison.Ordinal))
-        {
-            ShowMessage("The password and confirmation do not match.");
-            ConfirmProtectPassword.Focus();
-            return;
-        }
-
-        var extension = Path.GetExtension(filePath);
-        var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(extension)
-                                 ?? WindowsFileAssociation.GetDefaultApplication(extension);
-
-        if (string.IsNullOrWhiteSpace(defaultApplication) || !File.Exists(defaultApplication))
-        {
-            ShowMessage(
-                "KEEPER could not identify a desktop application currently associated with this file type. Set a default app for this extension in Windows, then try again.",
-                "Default application not found");
-            return;
-        }
-
-        if (WindowsFileAssociation.IsCurrentExecutable(defaultApplication))
-        {
-            ShowMessage(
-                "Windows currently routes this extension to KEEPER, but no original application was saved for it. Temporarily set Word, Excel, your PDF reader, or the correct app as the Windows default for this extension, then register the first protected file. After that, you can choose KEEPER as the default opener.",
-                "Original application is not known");
-            return;
-        }
+        _protectionRequestInProgress = true;
+        var protectButton = sender as Button;
+        if (protectButton is not null)
+            protectButton.IsEnabled = false;
 
         try
         {
+            var filePath = SelectedFilePath.Text.Trim();
+            var password = ProtectPassword.Password;
+            var confirmation = ConfirmProtectPassword.Password;
+
+            if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+            {
+                ShowMessage("Choose an existing file first.");
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(password))
+            {
+                ShowMessage("Enter a password for this file.");
+                ProtectPassword.Focus();
+                return;
+            }
+
+            if (!string.Equals(password, confirmation, StringComparison.Ordinal))
+            {
+                ShowMessage("The password and confirmation do not match.");
+                ConfirmProtectPassword.Focus();
+                return;
+            }
+
+            var extension = Path.GetExtension(filePath);
+            var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(extension);
+
+            // This Windows shell lookup used to run outside the click handler's
+            // exception boundary. If the native entry point was unavailable,
+            // WPF could terminate without showing an error to the user.
+            if (string.IsNullOrWhiteSpace(defaultApplication))
+                defaultApplication = WindowsFileAssociation.GetDefaultApplication(extension);
+
+            if (string.IsNullOrWhiteSpace(defaultApplication) || !File.Exists(defaultApplication))
+            {
+                ShowMessage(
+                    "KEEPER could not identify a desktop application currently associated with this file type. Set a default app for this extension in Windows, then try again.",
+                    "Default application not found");
+                return;
+            }
+
+            if (WindowsFileAssociation.IsCurrentExecutable(defaultApplication))
+            {
+                ShowMessage(
+                    "Windows currently routes this extension to KEEPER, but no original application was saved for it. Temporarily set Word, Excel, your PDF reader, or the correct app as the Windows default for this extension, then register the first protected file. After that, you can choose KEEPER as the default opener.",
+                    "Original application is not known");
+                return;
+            }
+
             WindowsFileAssociation.RegisterOpenWith(extension);
             _protectionStore.Protect(filePath, password, defaultApplication);
 
@@ -204,7 +218,7 @@ public partial class MainWindow : Window
                 "choose Open with, select KEEPER, and choose Always. Windows applies that choice to the whole " +
                 "file extension, not just this one file. Unprotected files of the same type are forwarded to " +
                 "their saved default application.\n\n" +
-                "Important: opening a protected path from inside another application can bypass this Explorer " +
+                "Important: opening the protected path from inside another application can bypass this Explorer " +
                 "gate. This is not system-wide file access enforcement.",
                 "File registered with KEEPER",
                 MessageBoxButton.OK,
@@ -212,8 +226,21 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowMessage("The file was not registered. " + exception.Message, "Protection setup failed");
-            SetStatus("Could not register file password.");
+            var logPath = KeeperDiagnostics.LogException(exception, "ProtectSelectedFile_Click");
+            var logDetails = string.IsNullOrWhiteSpace(logPath)
+                ? string.Empty
+                : Environment.NewLine + Environment.NewLine + "Diagnostic log: " + logPath;
+
+            ShowMessage(
+                "The file was not registered. " + exception.Message + logDetails,
+                "Protection setup failed");
+            SetStatus("Could not register file password. See the diagnostic log for details.");
+        }
+        finally
+        {
+            _protectionRequestInProgress = false;
+            if (protectButton is not null)
+                protectButton.IsEnabled = true;
         }
     }
 

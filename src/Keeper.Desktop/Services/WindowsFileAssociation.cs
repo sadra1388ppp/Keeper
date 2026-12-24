@@ -98,18 +98,40 @@ public static class WindowsFileAssociation
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(extension))
             return null;
 
-        uint length = 0;
-        var result = AssocQueryString(0, 2, extension, null, null, ref length);
-        if (length == 0 || (result != 0 && result != unchecked((int)0x8007007A)))
-            return null;
+        extension = extension.StartsWith(".", StringComparison.Ordinal)
+            ? extension.ToLowerInvariant()
+            : "." + extension.ToLowerInvariant();
 
-        var buffer = new StringBuilder((int)length);
-        result = AssocQueryString(0, 2, extension, null, buffer, ref length);
-        if (result != 0)
-            return null;
+        try
+        {
+            // AssocQueryStringW returns S_FALSE (1) when pszOut is null and
+            // pcchOut receives the required character count.
+            uint length = 0;
+            var result = AssocQueryString(0, 2, extension, "open", null, ref length);
+            if (result != 1 || length == 0 || length > 32_768)
+                return null;
 
-        var executable = buffer.ToString().Trim('"');
-        return File.Exists(executable) ? Path.GetFullPath(executable) : null;
+            var buffer = new StringBuilder(checked((int)length));
+            result = AssocQueryString(0, 2, extension, "open", buffer, ref length);
+            if (result != 0)
+                return null;
+
+            var executable = buffer.ToString().Trim().Trim('"');
+            return !string.IsNullOrWhiteSpace(executable) && File.Exists(executable)
+                ? Path.GetFullPath(executable)
+                : null;
+        }
+        catch (Exception exception) when (
+            exception is DllNotFoundException
+                or EntryPointNotFoundException
+                or BadImageFormatException
+                or ExternalException
+                or ArgumentException)
+        {
+            // Association lookup is optional. A missing shell API or association
+            // must never terminate the WPF process while the Protect button runs.
+            return null;
+        }
     }
 
     private static string GetCurrentExecutablePath()
@@ -128,7 +150,7 @@ public static class WindowsFileAssociation
         return Path.GetFullPath(assemblyPath);
     }
 
-    [DllImport("Shlwapi.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DllImport("Shlwapi.dll", EntryPoint = "AssocQueryStringW", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int AssocQueryString(
         int flags,
         int associationString,
