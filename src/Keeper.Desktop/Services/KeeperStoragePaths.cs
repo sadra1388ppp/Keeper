@@ -1,7 +1,7 @@
 namespace Keeper.Desktop.Services;
 
 /// <summary>
-/// All persistent KEEPER data belongs under the user's Desktop\\KEEPER folder.
+/// All persistent KEEPER data belongs under the user's Desktop\KEEPER folder.
 /// The old LocalAppData path is used only once as a migration source.
 /// </summary>
 public static class KeeperStoragePaths
