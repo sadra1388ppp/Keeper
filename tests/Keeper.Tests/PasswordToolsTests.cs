@@ -14,10 +14,10 @@ public sealed class PasswordToolsTests
         var password = PasswordTools.Generate(length);
 
         Assert.Equal(length, password.Length);
-        Assert.True(password.Any(char.IsUpper));
-        Assert.True(password.Any(char.IsLower));
-        Assert.True(password.Any(char.IsDigit));
-        Assert.True(password.Any(character => !char.IsLetterOrDigit(character)));
+        Assert.Contains(password, char.IsUpper);
+        Assert.Contains(password, char.IsLower);
+        Assert.Contains(password, char.IsDigit);
+        Assert.Contains(password, character => !char.IsLetterOrDigit(character));
     }
 
     [Fact]
