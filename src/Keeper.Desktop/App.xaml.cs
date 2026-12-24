@@ -15,6 +15,27 @@ public partial class App : Application
 
         base.OnStartup(e);
 
+        try
+        {
+            KeeperStoragePaths.MigrateLegacyData();
+        }
+        catch (Exception exception)
+        {
+            var logPath = KeeperDiagnostics.LogException(exception, "MigrateLegacyStorage");
+            var logDetails = string.IsNullOrWhiteSpace(logPath)
+                ? string.Empty
+                : Environment.NewLine + Environment.NewLine + "Diagnostic log: " + logPath;
+
+            MessageBox.Show(
+                "KEEPER could not safely move its existing data to the Desktop. The application has stopped so that no stored passwords or settings are lost.\n\n" +
+                exception.Message + logDetails,
+                "KEEPER storage migration failed",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
+
         var openFileIndex = Array.FindIndex(
             e.Args,
             argument => string.Equals(argument, "--open-file", StringComparison.OrdinalIgnoreCase));

@@ -8,10 +8,7 @@ public static class KeeperDiagnostics
     {
         try
         {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Keeper",
-                "Logs");
+            var directory = KeeperStoragePaths.LogsRoot;
             Directory.CreateDirectory(directory);
 
             var logPath = Path.Combine(directory, "application-errors.log");

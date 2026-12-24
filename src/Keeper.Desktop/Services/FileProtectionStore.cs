@@ -19,16 +19,19 @@ public sealed class FileProtectionStore
     private const int HashSize = 32;
 
     private readonly string _storageRoot;
+    private readonly string _aliasRoot;
     private readonly string _databasePath;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
     private readonly object _sync = new();
 
     public FileProtectionStore(string? storageRoot = null)
     {
-        _storageRoot = storageRoot ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Keeper",
-            "Protection");
+        _storageRoot = storageRoot is null
+            ? KeeperStoragePaths.ProtectionRoot
+            : Path.GetFullPath(storageRoot);
+        _aliasRoot = storageRoot is null
+            ? KeeperStoragePaths.AliasesRoot
+            : Path.Combine(_storageRoot, "Aliases");
 
         _databasePath = Path.Combine(_storageRoot, "protected-files.json");
     }
@@ -107,6 +110,12 @@ public sealed class FileProtectionStore
         if (!keepOriginalExtension && File.Exists(actualPath))
             throw new IOException("A file with the .keeper extension already exists beside the selected file.");
 
+        if (!keepOriginalExtension && !IsSameVolume(originalPath, _aliasRoot))
+        {
+            throw new InvalidOperationException(
+                "To keep all KEEPER-created folders on the Desktop, the selected file and Desktop must be on the same drive when using the .keeper extension option. Choose Keep original file extension for files on another drive.");
+        }
+
         lock (_sync)
         {
             var database = Load();
@@ -140,8 +149,9 @@ public sealed class FileProtectionStore
                     if (!OperatingSystem.IsWindows())
                         throw new PlatformNotSupportedException("The .keeper extension option requires Windows NTFS hard links.");
 
+                    Directory.CreateDirectory(_aliasRoot);
                     aliasDirectory = Path.Combine(
-                        Path.GetDirectoryName(originalPath)!,
+                        _aliasRoot,
                         ".keeper-open-" + Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(aliasDirectory);
                     File.SetAttributes(aliasDirectory, File.GetAttributes(aliasDirectory) | FileAttributes.Hidden);
@@ -296,6 +306,14 @@ public sealed class FileProtectionStore
         var temporaryPath = _databasePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllText(temporaryPath, JsonSerializer.Serialize(database, _jsonOptions));
         File.Move(temporaryPath, _databasePath, overwrite: true);
+    }
+
+    private static bool IsSameVolume(string firstPath, string secondPath)
+    {
+        var firstRoot = Path.GetPathRoot(Path.GetFullPath(firstPath));
+        var secondRoot = Path.GetPathRoot(Path.GetFullPath(secondPath));
+        return !string.IsNullOrWhiteSpace(firstRoot) &&
+               string.Equals(firstRoot, secondRoot, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool PathEquals(string? left, string right)

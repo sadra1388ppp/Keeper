@@ -1,5 +1,13 @@
 # KEEPER file password architecture
 
+## Storage location
+
+- Settings and activity history: `Desktop\\KEEPER\\`.
+- Password records: `Desktop\\KEEPER\\Protection\\`.
+- Diagnostic logs: `Desktop\\KEEPER\\Logs\\`.
+- Hidden hard-link aliases used by the optional `.keeper` filename mode: `Desktop\\KEEPER\\Aliases\\`.
+- On first launch, the app migrates all files from its former `%LOCALAPPDATA%\\Keeper` folder. Each copied file is verified byte-for-byte before the old copy is removed. Conflicting Desktop files are preserved under `MigrationBackups`.
+
 ## Current implementation: explicit protected-open command
 
 1. The user selects an existing file in the **Protect File** page and enters a password.
@@ -19,6 +27,7 @@
 - The Explorer command is associated with a file type, so it may appear in the right-click menu for other files of that same type, even if those individual files are not protected.
 - Opening the protected path from inside Word/Excel/PDF software, another process, or a direct file API does not trigger the password prompt.
 - Moving or renaming the file breaks the path-based record.
+- The optional `.keeper` filename mode requires the protected file and the Desktop folder to be on the same drive so its original-extension hard link can stay under `Desktop\\KEEPER\\Aliases`. For files on another drive, use **Keep original file extension**.
 - The local metadata file is not protected against the current Windows user deleting or changing it.
 - File contents are not encrypted. This build is a convenience prompt for explicit KEEPER opens, not an access-control boundary for sensitive data.
 

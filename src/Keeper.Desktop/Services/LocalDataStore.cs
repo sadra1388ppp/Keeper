@@ -5,10 +5,15 @@ namespace Keeper.Desktop.Services;
 
 public sealed class LocalDataStore
 {
-    private readonly string _root = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Keeper");
-
+    private readonly string _root;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
+
+    public LocalDataStore(string? storageRoot = null)
+    {
+        _root = storageRoot is null
+            ? KeeperStoragePaths.DesktopRoot
+            : Path.GetFullPath(storageRoot);
+    }
 
     public KeeperSettings LoadSettings()
     {

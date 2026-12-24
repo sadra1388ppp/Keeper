@@ -6,6 +6,7 @@ KEEPER is a Windows desktop utility for adding a password prompt to selected fil
 
 - Select an existing file in **Protect File** and set a password.
 - KEEPER stores a salted PBKDF2 password verifier and remembers the file's normal desktop application.
+- All KEEPER settings, activity history, password records, and diagnostic logs are stored under `Desktop\\KEEPER`. On the first launch after this update, existing KEEPER data is moved out of the old LocalAppData location and verified before the old folder is removed.
 - **Keep original file extension** is enabled by default. In this mode, the original path, extension, contents, normal file icon, and Windows default app remain unchanged.
 - When that option is disabled, KEEPER appends `.keeper` to the filename. This is a filename-extension change only: the file data is not converted or encrypted. KEEPER creates a hidden same-volume hard link with the original extension so the saved application can still open and save the same underlying file.
 - KEEPER adds an **Open with KEEPER** command to File Explorer's right-click menu for file types that have protected files. It does not register itself as the default application and does not change Windows' file-type icons.
