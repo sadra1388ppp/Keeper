@@ -81,7 +81,7 @@ public sealed class ProtectionFileCipherTests
         await using var truncated = new MemoryStream(bytes);
         await using var restored = new MemoryStream();
 
-        await Assert.ThrowsAnyAsync<Exception>(
+        await Assert.ThrowsAsync<EndOfStreamException>(
             () => _cipher.DecryptAsync(truncated, restored, "test-password"));
     }
 
