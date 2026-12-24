@@ -14,8 +14,8 @@ public static class WindowsFileAssociation
     public const string ProtectedFileExtension = ".keeperprotected";
     private const uint AssociationChanged = 0x08000000;
     private const string KeeperExtensionPath = @"Software\Classes\.keeperprotected";
-    private const string KeeperProgId = "KEEPER.PasswordProtectedFile";
-    private const string KeeperProgIdPath = @"Software\Classes\KEEPER.PasswordProtectedFile";
+    private const string KeeperProgId = "KEEPER.PasswordProtectedFile.KeeperProtectedV2";
+    private const string KeeperProgIdPath = @"Software\Classes\KEEPER.PasswordProtectedFile.KeeperProtectedV2";
     private const string UserChoicePath =
         @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.keeperprotected\UserChoice";
 
