@@ -116,9 +116,15 @@ public static class WindowsFileAssociation
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("Windows Default Apps settings are available only on Windows.");
 
+        // Windows 11 supports a deep link to the registered per-user app.
+        // On Windows 10, use the general Default Apps page.
+        var settingsUri = Environment.OSVersion.Version.Build >= 22000
+            ? "ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString("KEEPER")
+            : "ms-settings:defaultapps";
+
         Process.Start(new ProcessStartInfo
         {
-            FileName = "ms-settings:defaultapps",
+            FileName = settingsUri,
             UseShellExecute = true
         });
     }

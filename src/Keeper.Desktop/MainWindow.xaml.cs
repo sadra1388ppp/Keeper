@@ -207,6 +207,8 @@ public partial class MainWindow : Window
             AddHistory("Lock file", record.FileName, "Registered");
             ReloadProtectedFiles();
 
+            ProtectedFilesList.SelectedItem = _protectedFiles.FirstOrDefault(item =>
+                string.Equals(item.FilePath, record.FilePath, StringComparison.OrdinalIgnoreCase));
             SelectedFilePath.Text = record.FilePath;
             ProtectPassword.Clear();
             ConfirmProtectPassword.Clear();
@@ -218,37 +220,20 @@ public partial class MainWindow : Window
 
             SetStatus("File password registered.");
 
-            var extensionInstruction = handlerExtension;
             var formatNote = keepOriginalExtension
                 ? "The original extension was kept."
-                : "The filename now ends in .keeper; the file contents are unchanged. A hidden same-volume hard link keeps the original extension available to Word, Excel, or the associated app.";
+                : "The filename now ends in .keeper; the file contents were not converted or encrypted.";
 
-            var setupResult = MessageBox.Show(
-                this,
-                "The password record was saved. " + formatNote + "\n\n" +
-                "IMPORTANT: for the password box to appear on EVERY double-click, Windows must use KEEPER as the default app for " +
-                extensionInstruction + ". Windows requires you to approve that change in Settings; KEEPER cannot silently force it.\n\n" +
-                "Open Windows Default Apps settings now?",
-                "Complete Windows integration",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Information);
-
-            if (setupResult == MessageBoxResult.Yes)
-            {
-                try
-                {
-                    WindowsFileAssociation.OpenDefaultAppsSettings();
-                }
-                catch (Exception settingsException)
-                {
-                    var settingsLog = KeeperDiagnostics.LogException(settingsException, "OpenDefaultAppsSettings after protection");
-                    ShowMessage(
-                        "The file password was saved, but Windows Settings could not be opened. Open Settings > Apps > Default apps and choose KEEPER for " +
-                        handlerExtension + "." +
-                        (string.IsNullOrWhiteSpace(settingsLog) ? string.Empty : Environment.NewLine + Environment.NewLine + "Log: " + settingsLog),
-                        "Password saved; finish Windows setup");
-                }
-            }
+            // Do not open Settings automatically after registration. Saving a password
+            // and choosing a Windows default app are two separate actions; Windows
+            // requires the user to confirm the latter in its own UI.
+            ShowMessage(
+                "The password record was saved for " + record.FileName + ". " + formatNote + "\n\n" +
+                "IMPORTANT: Windows has NOT changed the default opener yet. Until you choose KEEPER as the default app for " +
+                handlerExtension + ", double-clicking will continue to open the file in its previous application without asking for this password.\n\n" +
+                "Use the 'Set KEEPER as default opener' button on the right. In Windows Settings, select the " +
+                handlerExtension + " file type, choose KEEPER, and confirm the default. Do this once for each file extension.",
+                "Password saved — one Windows step remains");
         }
         catch (Exception exception)
         {
@@ -319,6 +304,48 @@ public partial class MainWindow : Window
             _protectedFiles.Add(record);
 
         RefreshDashboard();
+    }
+
+    private void CheckDefaultAppSetup_Click(object sender, RoutedEventArgs e)
+    {
+        if (ProtectedFilesList.SelectedItem is not ProtectedFileRecord selected)
+        {
+            ShowMessage("Select a protected file from the list first, then check its Windows default-app setup.");
+            return;
+        }
+
+        try
+        {
+            if (WindowsFileAssociation.IsKeeperDefault(selected.Extension))
+            {
+                SetStatus("KEEPER is the default opener for " + selected.Extension + ".");
+                ShowMessage(
+                    "SETUP COMPLETE // Windows currently routes " + selected.Extension +
+                    " files through KEEPER. Double-click the protected file in File Explorer to test the password prompt.",
+                    "Windows setup is ready");
+                return;
+            }
+
+            var currentApplication = WindowsFileAssociation.GetDefaultApplication(selected.Extension);
+            var currentName = string.IsNullOrWhiteSpace(currentApplication)
+                ? "an unknown application"
+                : Path.GetFileName(currentApplication);
+
+            SetStatus("Windows still uses " + currentName + " for " + selected.Extension + ".");
+            ShowMessage(
+                "SETUP INCOMPLETE // Windows still opens " + selected.Extension + " files with " + currentName + ".\n\n" +
+                "Click 'Set KEEPER as default opener', select " + selected.Extension +
+                " in Windows Settings, choose KEEPER, and confirm. This is required before every Explorer double-click can show the password prompt.",
+                "Windows setup is not complete");
+        }
+        catch (Exception exception)
+        {
+            var logPath = KeeperDiagnostics.LogException(exception, "CheckDefaultAppSetup_Click");
+            ShowMessage(
+                "KEEPER could not verify the Windows association. " + exception.Message +
+                (string.IsNullOrWhiteSpace(logPath) ? string.Empty : Environment.NewLine + Environment.NewLine + "Log: " + logPath),
+                "Could not check Windows setup");
+        }
     }
 
     private void OpenDefaultAppsSettings_Click(object sender, RoutedEventArgs e)

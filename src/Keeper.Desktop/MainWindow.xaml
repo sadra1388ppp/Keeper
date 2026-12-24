@@ -343,16 +343,24 @@
                                             Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Stretch" Margin="0,12,0,0"
                                             MinHeight="42"/>
-                                    <Button Content="Windows default-app settings"
+                                    <Button Content="Set KEEPER as default opener"
                                             Click="OpenDefaultAppsSettings_Click"
                                             Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Stretch" Margin="0,8,0,0"
                                             MinHeight="42"/>
+                                    <Button Content="Check Windows default-app setup"
+                                            Click="CheckDefaultAppSetup_Click"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                                            MinHeight="42"/>
+                                    <TextBlock Text="Required once per file type: in Windows Settings, select the extension (for example .docx), choose KEEPER, and confirm. Then select the file in this list and check the setup before testing a double-click."
+                                               Foreground="{DynamicResource TextMuted}"
+                                               FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
                                     <Border Background="{DynamicResource InputBackground}"
                                             BorderBrush="{DynamicResource LineBrush}"
                                             BorderThickness="1" CornerRadius="9" Padding="12"
                                             Margin="0,18,0,0">
-                                        <TextBlock Text="Explorer double-click gate only: after registering KEEPER, choose it as the default opener for this extension. All files with that extension pass through KEEPER; unprotected files are forwarded to their saved app. Opening from inside another app, or moving/renaming the protected file, can bypass this path-based gate. Full system-wide blocking requires a Windows file-system driver."
+                                        <TextBlock Text="How repeat prompts work: Windows must first use KEEPER as the default opener for the file extension. This is a one-time Windows approval for each type. Then every Explorer double-click of that type opens KEEPER first; unprotected files are forwarded to their saved app. Opening from inside another app can still bypass this Shell-only gate."
                                                    Foreground="{DynamicResource TextMuted}"
                                                    FontSize="10" TextWrapping="Wrap"/>
                                     </Border>
