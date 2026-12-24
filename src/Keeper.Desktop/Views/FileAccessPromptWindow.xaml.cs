@@ -5,8 +5,9 @@ namespace Keeper.Desktop.Views;
 
 /// <summary>
 /// Minimal credential prompt UI. It does not authenticate by itself.
-/// A future KEEPER Agent must submit the entered secret to the service broker
-/// and close this window only after the broker returns an authorization result.
+/// A future KEEPER Agent must submit the entered secret to the service broker.
+/// DialogResult=true means only that the user submitted a credential; it is not
+/// proof that access was authorized.
 /// </summary>
 public partial class FileAccessPromptWindow : Window
 {
