@@ -112,7 +112,8 @@ public partial class MainWindow : Window
             0 => ("Dashboard", "A simple place to protect and access your files."),
             1 => ("Encrypt files", "Turn any file into a protected .keeper package."),
             2 => ("Decrypt files", "Restore files or open them with another application."),
-            3 => ("Activity", "A private, local record of recent operations."),
+            3 => ("File protection", "Manage Windows-level protection for files and folders."),
+            4 => ("Activity", "A private, local record of recent operations."),
             _ => ("Settings", "Adjust Keeper for this computer.")
         };
         PageTitle.Text = page.Item1;
@@ -928,8 +929,9 @@ public partial class MainWindow : Window
         DashboardNav.Style = (Style)FindResource(selectedIndex == 0 ? "NavigationButtonActive" : "NavigationButton");
         EncryptNav.Style = (Style)FindResource(selectedIndex == 1 ? "NavigationButtonActive" : "NavigationButton");
         DecryptNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
-        ActivityNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
-        SettingsNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
+        FileProtectionNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
+        ActivityNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
+        SettingsNav.Style = (Style)FindResource(selectedIndex == 5 ? "NavigationButtonActive" : "NavigationButton");
     }
 
     private void RefreshDashboard()
