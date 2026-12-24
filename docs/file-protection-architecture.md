@@ -1,39 +1,39 @@
 # KEEPER file password architecture
 
-## Current implementation: Explorer/Shell gate
-
-The current product behavior is deliberately limited to the Windows Shell open route.
+## Current implementation: explicit protected-open command
 
 1. The user selects an existing file in the **Protect File** page and enters a password.
-2. KEEPER derives a verifier using PBKDF2-HMAC-SHA256 with a random salt. It stores the verifier, the canonical file path, the extension, and the original default application executable path in a local policy file.
-3. KEEPER does not read or modify the original file contents. No package, alternate extension, temporary decrypted copy, or manual restore step is created.
-4. KEEPER adds itself to the Windows **Open with** list for the extension. Windows still requires the user to choose KEEPER as the default app if they want double-clicks routed through it.
-5. The registered command starts KEEPER with `--open-file <path>`. The app creates only the small `AccessPromptWindow`; it does not create the main dashboard.
-6. If the file has a policy record, a correct password starts the saved default application with the original path. Incorrect passwords keep the application from launching that file.
-7. If KEEPER is the default opener for an unprotected file of that extension, it forwards the file directly to the saved original application.
-8. Removing a password deletes the local password record but leaves the file and the saved extension-to-application mapping intact.
+2. KEEPER derives a verifier using PBKDF2-HMAC-SHA256 with a random salt. It stores the verifier, canonical file path, extension, and the original default application executable path in a local policy file.
+3. KEEPER does not read or modify the original file contents. No package, alternate copy, or manual restore step is created when **Keep original file extension** is enabled.
+4. KEEPER registers an **Open with KEEPER** verb under the file type's Explorer context-menu commands. It does not register itself as the default app, modify the Windows UserChoice association, or change the file type's default icon.
+5. Selecting that context-menu command starts KEEPER with `--open-file <path>`. The app creates only the small `AccessPromptWindow`; it does not create the main dashboard.
+6. The in-app **Open selected file** command invokes the same prompt for a selected protected record.
+7. If the file has a policy record, a correct password starts the saved default application with the original path. Incorrect passwords keep the application from launching that file.
+8. If no policy record is found, the context command forwards the file to the saved normal application for that extension, when one is available.
+9. Removing a password deletes the local password record. If the optional `.keeper` filename extension was used, KEEPER restores the original filename and removes its hidden hard link.
 
 ## Scope and known bypasses
 
-- Windows file associations are per extension, not per file. Choosing KEEPER for `.docx` routes all `.docx` Shell opens through KEEPER.
-- An application can open the same path through its own Open dialog or file APIs without using the Shell association. This does not trigger the password prompt.
+- The Windows default application and file-type icon remain unchanged. Ordinary double-click continues to open the user's existing default app.
+- The Explorer command is associated with a file type, so it may appear in the right-click menu for other files of that same type, even if those individual files are not protected.
+- Opening the protected path from inside Word/Excel/PDF software, another process, or a direct file API does not trigger the password prompt.
 - Moving or renaming the file breaks the path-based record.
 - The local metadata file is not protected against the current Windows user deleting or changing it.
-- The file contents are not encrypted. This build is a convenience gate for Explorer double-clicks, not an access-control boundary for sensitive data.
+- File contents are not encrypted. This build is a convenience prompt for explicit KEEPER opens, not an access-control boundary for sensitive data.
 
-## Future requirement: system-wide enforcement without changing file contents
+## Future requirement: double-click interception and system-wide enforcement
 
-To protect a file from direct opens by arbitrary applications while retaining its original path and format, KEEPER needs a Windows file-system minifilter driver and companion user-mode service.
+A normal Windows file association is per extension, not per individual file. Changing the default handler for `.docx`, for example, affects all Word documents and their normal Explorer icons. KEEPER intentionally does not do that.
 
-The intended architecture is:
+To intercept all opens of only selected files while preserving normal app associations, and to prevent direct opens from applications, KEEPER needs a Windows file-system minifilter driver and companion user-mode service. A dedicated Explorer shell extension could improve per-file Explorer integration, but would still not provide system-wide enforcement.
+
+The intended system-wide architecture is:
 
 1. **Desktop application** — select files, set or change passwords, review protected-file status, and respond to access requests.
 2. **User-mode service** — maintain protected-file policy, verify salted password verifiers, display the small password prompt when the filter requests authorization, and manage narrowly scoped access grants.
-3. **Windows file-system minifilter** — register for the relevant file I/O operations and deny unauthorized access before requests reach the file system.
+3. **Windows file-system minifilter** — register for relevant file I/O operations and deny unauthorized access before requests reach the file system.
 4. **Filter/service communication** — use documented Filter Manager communication ports. The kernel component must not display UI or synchronously wait on arbitrary user-interface work without a carefully designed request lifecycle.
 5. **Access-grant policy** — scope grants to the intended file and process/session, account for child processes and memory-mapped access, and expire grants predictably.
-
-The minifilter model is the Windows-supported model for new file-system filter drivers. It supports pre-operation and post-operation callbacks, while Filter Manager communication ports provide a documented user-mode/kernel-mode messaging path. See the Microsoft documentation linked below.
 
 ## Required validation before claiming full protection
 

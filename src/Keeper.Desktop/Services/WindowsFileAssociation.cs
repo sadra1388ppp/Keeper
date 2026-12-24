@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -7,126 +6,52 @@ using Microsoft.Win32;
 namespace Keeper.Desktop.Services;
 
 /// <summary>
-/// Adds KEEPER to Windows' "Open with" list for a file extension.
-/// The user still chooses whether to make KEEPER the default opener.
+/// Adds a KEEPER command to the Explorer context menu for protected file types.
+/// It never changes Windows' default application or the file type's icon.
 /// </summary>
 public static class WindowsFileAssociation
 {
-    private const string ProgramId = "Keeper.PasswordProtectedFile";
     private const uint AssociationChanged = 0x08000000;
+    private const string ContextMenuVerb = "KEEPER.OpenProtectedFile";
 
-    public static void RegisterOpenWith(string extension)
+    public static void RegisterContextMenuVerb(string extension)
     {
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("Windows file associations are available only on Windows.");
+            throw new PlatformNotSupportedException("Windows Explorer integration is available only on Windows.");
 
-        if (string.IsNullOrWhiteSpace(extension))
-            throw new ArgumentException("A file extension is required.", nameof(extension));
-
-        if (!extension.StartsWith(".", StringComparison.Ordinal))
-            extension = "." + extension;
-
-        extension = extension.ToLowerInvariant();
-
+        extension = NormalizeExtension(extension);
         var executablePath = GetCurrentExecutablePath();
-        var executableName = Path.GetFileName(executablePath);
-        var openCommand = $"\"{executablePath}\" --open-file \"%1\"";
+        var verbPath = GetContextMenuVerbPath(extension);
+        var commandPath = verbPath + @"\\command";
 
-        using (var program = Registry.CurrentUser.CreateSubKey(
-                   @"Software\Classes\" + ProgramId,
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not register the KEEPER file handler."))
+        using (var verb = Registry.CurrentUser.CreateSubKey(verbPath, writable: true)
+                          ?? throw new InvalidOperationException("Could not register the KEEPER Explorer command."))
         {
-            program.SetValue(string.Empty, "KEEPER password gate", RegistryValueKind.String);
-            program.SetValue("FriendlyTypeName", "KEEPER password gate", RegistryValueKind.String);
+            verb.SetValue("MUIVerb", "Open with KEEPER", RegistryValueKind.String);
+            verb.SetValue("Icon", executablePath, RegistryValueKind.String);
+            verb.SetValue("MultiSelectModel", "Single", RegistryValueKind.String);
         }
 
-        using (var command = Registry.CurrentUser.CreateSubKey(
-                   @"Software\Classes\" + ProgramId + @"\shell\open\command",
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not register the KEEPER open command."))
+        using (var command = Registry.CurrentUser.CreateSubKey(commandPath, writable: true)
+                             ?? throw new InvalidOperationException("Could not register the KEEPER Explorer command target."))
         {
-            command.SetValue(string.Empty, openCommand, RegistryValueKind.String);
-        }
-
-        using (var openWith = Registry.CurrentUser.CreateSubKey(
-                   $@"Software\Classes\{extension}\OpenWithProgids",
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not add KEEPER to the Open with list."))
-        {
-            openWith.SetValue(ProgramId, string.Empty, RegistryValueKind.String);
-        }
-
-        using (var application = Registry.CurrentUser.CreateSubKey(
-                   $@"Software\Classes\Applications\{executableName}\shell\open\command",
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not register the KEEPER application command."))
-        {
-            application.SetValue(string.Empty, openCommand, RegistryValueKind.String);
-        }
-
-        using (var supportedTypes = Registry.CurrentUser.CreateSubKey(
-                   $@"Software\Classes\Applications\{executableName}\SupportedTypes",
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not register supported file types."))
-        {
-            supportedTypes.SetValue(extension, string.Empty, RegistryValueKind.String);
-        }
-
-        // Register KEEPER with the Windows Default Apps platform. This makes it
-        // discoverable in Settings; Windows still requires the user to approve
-        // the default-app choice interactively.
-        using (var capabilities = Registry.CurrentUser.CreateSubKey(
-                   @"Software\KEEPER\Capabilities",
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not register KEEPER capabilities."))
-        {
-            capabilities.SetValue("ApplicationName", "KEEPER", RegistryValueKind.String);
-            capabilities.SetValue("ApplicationDescription", "Password prompt for protected files", RegistryValueKind.String);
-        }
-
-        using (var fileAssociations = Registry.CurrentUser.CreateSubKey(
-                   @"Software\KEEPER\Capabilities\FileAssociations",
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not register KEEPER file associations."))
-        {
-            fileAssociations.SetValue(extension, ProgramId, RegistryValueKind.String);
-        }
-
-        using (var registeredApplications = Registry.CurrentUser.CreateSubKey(
-                   @"Software\RegisteredApplications",
-                   writable: true)
-               ?? throw new InvalidOperationException("Could not register KEEPER with Windows Settings."))
-        {
-            registeredApplications.SetValue("KEEPER", @"Software\KEEPER\Capabilities", RegistryValueKind.String);
+            command.SetValue(
+                string.Empty,
+                $"\"{executablePath}\" --open-file \"%1\"",
+                RegistryValueKind.String);
         }
 
         SHChangeNotify(AssociationChanged, 0, IntPtr.Zero, IntPtr.Zero);
     }
 
-    public static bool IsKeeperDefault(string extension)
-    {
-        var currentApplication = GetDefaultApplication(extension);
-        return !string.IsNullOrWhiteSpace(currentApplication) &&
-               IsCurrentExecutable(currentApplication);
-    }
-
-    public static void OpenDefaultAppsSettings()
+    public static void RemoveContextMenuVerb(string extension)
     {
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("Windows Default Apps settings are available only on Windows.");
+            return;
 
-        // Windows 11 supports a deep link to the registered per-user app.
-        // On Windows 10, use the general Default Apps page.
-        var settingsUri = Environment.OSVersion.Version.Build >= 22000
-            ? "ms-settings:defaultapps?registeredAppUser=" + Uri.EscapeDataString("KEEPER")
-            : "ms-settings:defaultapps";
-
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = settingsUri,
-            UseShellExecute = true
-        });
+        extension = NormalizeExtension(extension);
+        Registry.CurrentUser.DeleteSubKeyTree(GetContextMenuVerbPath(extension), throwOnMissingSubKey: false);
+        SHChangeNotify(AssociationChanged, 0, IntPtr.Zero, IntPtr.Zero);
     }
 
     public static bool IsCurrentExecutable(string path)
@@ -152,14 +77,10 @@ public static class WindowsFileAssociation
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(extension))
             return null;
 
-        extension = extension.StartsWith(".", StringComparison.Ordinal)
-            ? extension.ToLowerInvariant()
-            : "." + extension.ToLowerInvariant();
+        extension = NormalizeExtension(extension);
 
         try
         {
-            // AssocQueryStringW returns S_FALSE (1) when pszOut is null and
-            // pcchOut receives the required character count.
             uint length = 0;
             var result = AssocQueryString(0, 2, extension, "open", null, ref length);
             if (result != 1 || length == 0 || length > 32_768)
@@ -182,10 +103,24 @@ public static class WindowsFileAssociation
                 or ExternalException
                 or ArgumentException)
         {
-            // Association lookup is optional. A missing shell API or association
-            // must never terminate the WPF process while the Protect button runs.
             return null;
         }
+    }
+
+    private static string NormalizeExtension(string extension)
+    {
+        if (string.IsNullOrWhiteSpace(extension))
+            throw new ArgumentException("A file extension is required.", nameof(extension));
+
+        return extension.StartsWith(".", StringComparison.Ordinal)
+            ? extension.ToLowerInvariant()
+            : "." + extension.ToLowerInvariant();
+    }
+
+    private static string GetContextMenuVerbPath(string extension)
+    {
+        return @"Software\\Classes\\SystemFileAssociations\\" + extension +
+               @"\\shell\\" + ContextMenuVerb;
     }
 
     private static string GetCurrentExecutablePath()

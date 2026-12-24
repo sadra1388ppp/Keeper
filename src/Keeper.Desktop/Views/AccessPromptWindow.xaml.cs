@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using Keeper.Desktop.Models;
@@ -41,29 +40,7 @@ public partial class AccessPromptWindow : Window
             return;
         }
 
-        var fileExtension = Path.GetExtension(_filePath);
-        if (!WindowsFileAssociation.IsKeeperDefault(fileExtension))
-        {
-            AssociationNotice.Text =
-                "NOTICE // Windows has not made KEEPER the default opener for " + fileExtension +
-                ". This one-time Open with launch may not prompt on the next double-click. Set KEEPER as default below.";
-            AssociationNotice.Visibility = Visibility.Visible;
-            AssociationSettingsButton.Visibility = Visibility.Visible;
-        }
-
         FilePasswordBox.Focus();
-    }
-
-    private void OpenDefaultAppsSettings_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            WindowsFileAssociation.OpenDefaultAppsSettings();
-        }
-        catch (Exception exception)
-        {
-            ErrorText.Text = "SETTINGS FAILED // " + exception.Message;
-        }
     }
 
     private void Unlock_Click(object sender, RoutedEventArgs e)

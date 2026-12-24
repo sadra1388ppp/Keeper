@@ -47,19 +47,6 @@
                            HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"
                            MaxWidth="410" Margin="0,0,0,20"/>
 
-                <TextBlock x:Name="AssociationNotice" Text=""
-                           Visibility="Collapsed" Foreground="#F5C76C"
-                           FontSize="9" TextWrapping="Wrap" MinHeight="0"
-                           Margin="0,0,0,7"/>
-                <Button x:Name="AssociationSettingsButton"
-                        Content="OPEN DEFAULT APPS SETTINGS"
-                        Visibility="Collapsed"
-                        Click="OpenDefaultAppsSettings_Click"
-                        Height="27" MinHeight="27" Padding="8,3"
-                        HorizontalAlignment="Left"
-                        Background="#172516" BorderBrush="#5B7840"
-                        Foreground="#F5D98B" FontSize="9"
-                        Margin="0,0,0,9"/>
                 <TextBlock Text="ENTER FILE PASSWORD"
                            Foreground="#58D98B" FontSize="10" FontWeight="Bold"
                            Margin="0,0,0,6"/>

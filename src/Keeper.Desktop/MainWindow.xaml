@@ -343,24 +343,19 @@
                                             Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Stretch" Margin="0,12,0,0"
                                             MinHeight="42"/>
-                                    <Button Content="Set KEEPER as default opener"
-                                            Click="OpenDefaultAppsSettings_Click"
+                                    <Button Content="Open selected file"
+                                            Click="OpenProtectedFile_Click"
                                             Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Stretch" Margin="0,8,0,0"
                                             MinHeight="42"/>
-                                    <Button Content="Check Windows default-app setup"
-                                            Click="CheckDefaultAppSetup_Click"
-                                            Style="{StaticResource SecondaryButton}"
-                                            HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                                            MinHeight="42"/>
-                                    <TextBlock Text="Required once per file type: in Windows Settings, select the extension (for example .docx), choose KEEPER, and confirm. Then select the file in this list and check the setup before testing a double-click."
+                                    <TextBlock Text="KEEPER never changes Windows' default app or the file icon. Double-click continues to open the file in Word or its normal app. To show the password prompt, right-click the file and choose Open with KEEPER, or select it here and click Open selected file."
                                                Foreground="{DynamicResource TextMuted}"
-                                               FontSize="10" TextWrapping="Wrap" Margin="0,9,0,0"/>
+                                               FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
                                     <Border Background="{DynamicResource InputBackground}"
                                             BorderBrush="{DynamicResource LineBrush}"
                                             BorderThickness="1" CornerRadius="9" Padding="12"
                                             Margin="0,18,0,0">
-                                        <TextBlock Text="How repeat prompts work: Windows must first use KEEPER as the default opener for the file extension. This is a one-time Windows approval for each type. Then every Explorer double-click of that type opens KEEPER first; unprotected files are forwarded to their saved app. Opening from inside another app can still bypass this Shell-only gate."
+                                        <TextBlock Text="The KEEPER right-click command is added only for file types that have at least one protected file. The normal double-click action and file-type icon remain controlled by the original app, such as Microsoft Word."
                                                    Foreground="{DynamicResource TextMuted}"
                                                    FontSize="10" TextWrapping="Wrap"/>
                                     </Border>
