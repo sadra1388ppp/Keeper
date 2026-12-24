@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<EditSession> _sessions = [];
     private readonly ObservableCollection<ActivityEntry> _history = [];
     private readonly string _temporaryRoot;
+    private readonly TemporaryWorkspace _temporaryWorkspace;
     private CancellationTokenSource? _activeOperation;
     private KeeperSettings _settings;
     private bool _isSyncingPasswordFields;
@@ -34,8 +35,8 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _settings = _dataStore.LoadSettings();
-        _temporaryRoot = _dataStore.TemporaryRoot;
-        TemporaryFileCleaner.CleanRoot(_temporaryRoot);
+        _temporaryWorkspace = new TemporaryWorkspace(_dataStore.TemporaryRoot);
+        _temporaryRoot = _temporaryWorkspace.RootPath;
 
         EncryptFilesList.ItemsSource = _encryptFiles;
         EncryptFoldersList.ItemsSource = _encryptFolders;
@@ -1168,6 +1169,6 @@ public partial class MainWindow : Window
 
         _dataStore.SaveSettings(_settings);
         _dataStore.SaveHistory(_history);
-        TemporaryFileCleaner.CleanRoot(_temporaryRoot);
+        _temporaryWorkspace.Dispose();
     }
 }
