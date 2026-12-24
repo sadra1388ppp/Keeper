@@ -22,5 +22,5 @@ jobs:
         run: dotnet build .\Keeper.sln --configuration Release --no-restore
       - name: Build root dotnet run launcher
         run: dotnet build .\Keeper.csproj --configuration Release
-      - name: Test core encryption
-        run: dotnet test .\tests\Keeper.Tests\Keeper.Tests.csproj --configuration Release --no-build --logger "trx;LogFileName=keeper-tests.trx"
+      - name: Run password utility tests
+        run: dotnet test .\Keeper.sln --configuration Release --no-build --logger "trx;LogFileName=keeper-tests.trx"

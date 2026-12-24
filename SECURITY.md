@@ -1,21 +1,23 @@
-# Keeper v1 security notes
+# KEEPER security status
 
-## Cryptography
+## Current release
 
-Keeper v1 uses PBKDF2-HMAC-SHA256 with a fixed 600,000-iteration work factor and a random 16-byte salt to derive a 256-bit key. File data and the original file name are encrypted and authenticated with AES-256-GCM.
+The current build is a user-interface foundation only. It does **not** apply password protection to files and does not intercept Windows file-open or file-read requests.
 
-The file is processed in 1 MiB chunks. Each chunk has a distinct 96-bit nonce composed of an 8-byte random per-package prefix and a 32-bit sequence number. The package header and record position/length are authenticated as associated data. A separately authenticated footer records the total plaintext length and number of chunks so truncation and trailing data are rejected.
+Do not rely on this build to restrict access to private or sensitive files. A password box displayed by a desktop application is not sufficient protection: another application or process may access the original file path without opening KEEPER.
 
-Folder packages are temporary ZIP archives encrypted as a single Keeper package. During restoration, the .NET ZIP extraction API rejects entries that escape the chosen destination directory. Symbolic links and other reparse points are not followed during folder encryption.
+## Requirements before file protection can be claimed
 
-## Operational limitations
+A future release must include and validate a Windows file-system enforcement component and its companion user-mode service. The implementation must be tested against:
 
-- Passwords are not stored or recoverable. A lost password means the package cannot be decrypted.
-- Keeper does not claim independent security certification or an external cryptographic audit.
-- Files opened by external applications are temporarily decrypted to the current user's local application data directory. Windows, Office, other applications, backup software, indexing services, and endpoint security tools may create additional copies outside Keeper's control.
-- The application makes best-effort cleanup of its own temporary working files at session completion, application exit, and next startup.
-- Do not use the v1 editing workflow for highly sensitive files until it has been reviewed and tested in the intended environment.
+- Opening files from File Explorer and from inside applications.
+- Direct path access, file previews, background indexing, and memory-mapped access.
+- Concurrent access from multiple applications and Windows sessions.
+- Incorrect passwords, expired access grants, service failure, and system restart.
+- Driver installation, update, removal, and Windows security requirements.
+
+A file must not be presented as protected until enforcement has been confirmed for that exact file.
 
 ## Reporting
 
-Do not publish sensitive package contents or passwords in bug reports. Report reproducible defects with sanitized sample files.
+Do not publish private documents, passwords, or personal data in bug reports. Use harmless sample files and sanitized logs when reporting reproducible defects.

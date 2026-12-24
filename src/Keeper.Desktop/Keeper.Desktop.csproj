@@ -7,7 +7,4 @@
     <RootNamespace>Keeper.Desktop</RootNamespace>
     <AssemblyName>Keeper</AssemblyName>
   </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\Keeper.Core\Keeper.Core.csproj" />
-  </ItemGroup>
 </Project>

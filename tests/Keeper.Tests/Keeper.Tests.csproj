@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
     <RootNamespace>Keeper.Tests</RootNamespace>
@@ -14,7 +15,6 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Keeper.Core\Keeper.Core.csproj" />
-      <ProjectReference Include="..\..\src\Keeper.Protection.Security\Keeper.Protection.Security.csproj" />
+    <ProjectReference Include="..\..\src\Keeper.Desktop\Keeper.Desktop.csproj" />
   </ItemGroup>
 </Project>

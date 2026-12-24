@@ -7,9 +7,8 @@ public sealed class LocalDataStore
 {
     private readonly string _root = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Keeper");
-    private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
-    public string TemporaryRoot => Path.Combine(_root, "Temp");
+    private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
     public KeeperSettings LoadSettings()
     {
@@ -17,7 +16,10 @@ public sealed class LocalDataStore
         {
             var path = Path.Combine(_root, "settings.json");
             if (File.Exists(path))
-                return JsonSerializer.Deserialize<KeeperSettings>(File.ReadAllText(path)) ?? new KeeperSettings();
+            {
+                return JsonSerializer.Deserialize<KeeperSettings>(File.ReadAllText(path))
+                       ?? new KeeperSettings();
+            }
         }
         catch
         {
@@ -30,7 +32,9 @@ public sealed class LocalDataStore
     public void SaveSettings(KeeperSettings settings)
     {
         Directory.CreateDirectory(_root);
-        File.WriteAllText(Path.Combine(_root, "settings.json"), JsonSerializer.Serialize(settings, _jsonOptions));
+        File.WriteAllText(
+            Path.Combine(_root, "settings.json"),
+            JsonSerializer.Serialize(settings, _jsonOptions));
     }
 
     public List<ActivityEntry> LoadHistory()
@@ -39,11 +43,13 @@ public sealed class LocalDataStore
         {
             var path = Path.Combine(_root, "activity.json");
             if (File.Exists(path))
+            {
                 return JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path)) ?? [];
+            }
         }
         catch
         {
-            // A damaged history file must not prevent Keeper from starting.
+            // A damaged history file must not prevent KEEPER from starting.
         }
 
         return [];
