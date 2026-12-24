@@ -83,7 +83,7 @@ public static class WindowsFileAssociation
         using (var icon = Registry.CurrentUser.CreateSubKey(KeeperProgIdPath + @"\DefaultIcon", writable: true)
                           ?? throw new InvalidOperationException("Could not register the KEEPER file icon."))
         {
-            icon.SetValue(null, $"\\"{executablePath}\\",0", RegistryValueKind.String);
+            icon.SetValue(null, $"\"{executablePath}\",0", RegistryValueKind.String);
         }
 
         using (var command = Registry.CurrentUser.CreateSubKey(
@@ -199,7 +199,7 @@ public static class WindowsFileAssociation
             if (string.IsNullOrWhiteSpace(assemblyPath) || !File.Exists(assemblyPath))
                 throw new InvalidOperationException("Could not locate the running KEEPER application assembly.");
 
-            return $"\\"{processPath}\\" \\"{Path.GetFullPath(assemblyPath)}\\" --open-file \\"%1\\"";
+            return $"\"{Path.GetFullPath(processPath)}\" --open-file \"%1\"";
         }
 
         return $"\\"{Path.GetFullPath(processPath)}\\" --open-file \\"%1\\"";
