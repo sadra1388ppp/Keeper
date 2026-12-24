@@ -11,7 +11,7 @@ namespace Keeper.Desktop.Services;
 /// </summary>
 public static class WindowsFileAssociation
 {
-    public const string ProtectedFileExtension = ".keeperprotectedprotected";
+    public const string ProtectedFileExtension = ".keeperprotected";
     private const uint AssociationChanged = 0x08000000;
     private const string KeeperExtensionPath = @"Software\Classes\.keeperprotected";
     private const string KeeperProgId = "KEEPER.PasswordProtectedFile";
