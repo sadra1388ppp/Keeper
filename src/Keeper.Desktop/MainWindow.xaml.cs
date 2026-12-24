@@ -16,20 +16,10 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
     private bool _protectionRequestInProgress;
-    private IReadOnlyList<string> _legacyDefaultExtensions = Array.Empty<string>();
 
     public MainWindow()
     {
         InitializeComponent();
-
-        try
-        {
-            _legacyDefaultExtensions = WindowsFileAssociation.CleanupLegacyOpenWithRegistration();
-        }
-        catch (Exception exception)
-        {
-            KeeperDiagnostics.LogException(exception, "CleanupLegacyOpenWithRegistration");
-        }
 
         _settings = _dataStore.LoadSettings();
 
@@ -42,8 +32,6 @@ public partial class MainWindow : Window
 
         foreach (var record in _protectionStore.GetAll())
             _protectedFiles.Add(record);
-
-        RegisterExistingContextMenuVerbs();
 
         ActivityGrid.ItemsSource = _history;
         ProtectedFilesList.ItemsSource = _protectedFiles;
@@ -74,14 +62,34 @@ public partial class MainWindow : Window
         UpdateNavigationState(0);
         ApplyResponsiveLayout();
 
-        if (_legacyDefaultExtensions.Count > 0)
+        if (_protectedFiles.Any(record =>
+                string.Equals(record.Extension, ".keeper", StringComparison.OrdinalIgnoreCase)) &&
+            !WindowsFileAssociation.IsKeeperFileAssociationRegistered())
         {
-            var extensions = string.Join(", ", _legacyDefaultExtensions);
-            ShowMessage(
-                "KEEPER has removed its old default-app registration, but Windows still has KEEPER selected for: " + extensions + ".\n\n" +
-                "To restore the Word icons and normal double-click behavior, open Settings > Apps > Default apps, search each extension (for example .docx), and choose Microsoft Word. This is a Windows-protected setting, so KEEPER will not change it behind your back.",
-                "Restore normal Windows file associations");
+            var approval = MessageBox.Show(
+                this,
+                "This installation already has protected .keeper files. To make double-click show their KEEPER password prompt, Windows needs one per-user association for .keeper only. " +
+                "Existing Word, PDF, and other file associations will not be changed. Allow this setting?",
+                "Enable double-click for existing .keeper files",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (approval == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    WindowsFileAssociation.RegisterKeeperFileAssociation();
+                }
+                catch (Exception exception)
+                {
+                    KeeperDiagnostics.LogException(exception, "RegisterKeeperFileAssociationForExistingFiles");
+                    ShowMessage(
+                        "The .keeper association was not changed. " + exception.Message,
+                        "Association was not installed");
+                }
+            }
         }
+
     }
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -218,22 +226,33 @@ public partial class MainWindow : Window
                 return;
             }
 
+            if (!keepOriginalExtension && !WindowsFileAssociation.IsKeeperFileAssociationRegistered())
+            {
+                var approval = MessageBox.Show(
+                    this,
+                    "To make double-click open this protected file in KEEPER, Windows needs one per-user association for the .keeper extension. " +
+                    "This affects only files ending in .keeper; it does not change .docx, .pdf, Word, Excel, or their icons. " +
+                    "The KEEPER icon will be used for .keeper files. No system-wide setting or other file type will be changed.\n\n" +
+                    "Allow KEEPER to add this one setting for your Windows account?",
+                    "Allow .keeper file association",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (approval != MessageBoxResult.Yes)
+                {
+                    SetStatus("Protection canceled. No Windows association was changed.");
+                    return;
+                }
+
+                // This is the only registry write in the file-open workflow, and it follows explicit approval.
+                WindowsFileAssociation.RegisterKeeperFileAssociation();
+            }
+
             var record = _protectionStore.Protect(
                 filePath,
                 password,
                 defaultApplication,
                 keepOriginalExtension);
-
-            var contextMenuReady = true;
-            try
-            {
-                WindowsFileAssociation.RegisterContextMenuVerb(record.Extension);
-            }
-            catch (Exception exception)
-            {
-                contextMenuReady = false;
-                KeeperDiagnostics.LogException(exception, "RegisterContextMenuVerb");
-            }
 
             AddHistory("Lock file", record.FileName, "Registered");
             ReloadProtectedFiles();
@@ -246,23 +265,19 @@ public partial class MainWindow : Window
             PasswordStrengthText.Text = "Password strength: not set";
 
             ProtectResultText.Text = keepOriginalExtension
-                ? "Password registered. The original name, extension, and contents were preserved."
-                : "Password registered. The file now uses the .keeper extension. Its contents were not converted or encrypted; KEEPER created a hidden original-extension hard link for the normal application.";
+                ? "Password saved. The original name and extension were preserved. Use Open selected file in KEEPER to see the password prompt."
+                : "Password saved. The filename now ends in .keeper. Double-click opens the KEEPER password prompt; the file contents were not converted or encrypted.";
 
             SetStatus("File password registered.");
 
-            var formatNote = keepOriginalExtension
-                ? "The original extension was kept."
-                : "The file now uses the .keeper extension; its contents were not converted or encrypted.";
-
-            var openInstruction = contextMenuReady
-                ? "To open it with password protection, right-click the file in File Explorer and choose 'Open with KEEPER'. You can also select it here and click 'Open selected file'."
-                : "The password is saved. Explorer could not register the KEEPER right-click command, but you can select the file here and click 'Open selected file'.";
+            var openInstruction = keepOriginalExtension
+                ? "Because the original extension was kept, Windows' normal double-click still opens the original application. To enter the KEEPER password, select the file in KEEPER and click 'Open selected file'."
+                : "Double-click the .keeper file to open the KEEPER password prompt. After the correct password, the original application opens the file.";
 
             ShowMessage(
-                "The password record was saved for " + record.FileName + ". " + formatNote + "\n\n" +
-                "KEEPER did not change Windows' default app or the file icon. Normal double-click continues to open Word or the app already associated with this file type.\n\n" +
-                openInstruction,
+                "The password record was saved for " + record.FileName + ".\n\n" +
+                openInstruction + "\n\n" +
+                "KEEPER changed only the .keeper association after your approval. It did not change the default applications for .docx, .pdf, or other original file types.",
                 "Password saved");
 
         }
@@ -335,20 +350,6 @@ public partial class MainWindow : Window
             {
                 AddHistory("Unlock file", selected.FileName, "Removed");
 
-                var extensionStillProtected = _protectionStore.GetAll().Any(record =>
-                    string.Equals(record.Extension, selected.Extension, StringComparison.OrdinalIgnoreCase));
-                if (!extensionStillProtected)
-                {
-                    try
-                    {
-                        WindowsFileAssociation.RemoveContextMenuVerb(selected.Extension);
-                    }
-                    catch (Exception exception)
-                    {
-                        KeeperDiagnostics.LogException(exception, "RemoveContextMenuVerb");
-                    }
-                }
-
                 ReloadProtectedFiles();
                 SetStatus("File password record removed.");
                 ProtectResultText.Text = "The KEEPER password record was removed. The original contents were left unchanged.";
@@ -361,24 +362,6 @@ public partial class MainWindow : Window
                 ? string.Empty
                 : Environment.NewLine + Environment.NewLine + "Diagnostic log: " + logPath;
             ShowMessage("The password record could not be removed. " + exception.Message + logDetails);
-        }
-    }
-
-    private void RegisterExistingContextMenuVerbs()
-    {
-        foreach (var extension in _protectedFiles
-                     .Select(record => record.Extension)
-                     .Where(extension => !string.IsNullOrWhiteSpace(extension))
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
-        {
-            try
-            {
-                WindowsFileAssociation.RegisterContextMenuVerb(extension);
-            }
-            catch (Exception exception)
-            {
-                KeeperDiagnostics.LogException(exception, "RegisterExistingContextMenuVerbs");
-            }
         }
     }
 
