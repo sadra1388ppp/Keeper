@@ -2,55 +2,51 @@
 
 ## Storage location
 
-- Settings and activity history: `Desktop\KEEPER\`.
-- Password records: `Desktop\KEEPER\Protection\`.
-- Diagnostic logs: `Desktop\KEEPER\Logs\`.
-- Hidden hard-link aliases used by the optional `.keeper` filename mode: `Desktop\KEEPER\Aliases\`.
-- On first launch, the app migrates all files from its former `%LOCALAPPDATA%\Keeper` folder. Each copied file is verified byte-for-byte before the old copy is removed. Conflicting Desktop files are preserved under `MigrationBackups`.
+- Settings and activity history: \`Desktop\KEEPER\`.
+- Password records: \`Desktop\KEEPER\Protection\`.
+- Diagnostic logs: \`Desktop\KEEPER\Logs\`.
+- Hidden hard-link aliases used by the optional \`.keeper\` filename mode: \`Desktop\KEEPER\Aliases\`.
+- Existing data from the former \`%LOCALAPPDATA%\Keeper\` location is migrated as KEEPER-owned data. This does not grant permission to modify unrelated Windows settings.
 
-## Current implementation: explicit protected-open command
+## Explicit user consent for Windows integration
+
+1. KEEPER does not write or delete Windows registry integration at application startup.
+2. KEEPER does not register Explorer context-menu verbs automatically.
+3. For double-click support, the app may add only the current user's \`.keeper\` file association under \`HKCU\Software\Classes\`.
+4. The association is registered only after the user accepts a clear confirmation dialog.
+5. The confirmation states that the change applies only to \`.keeper\` files; KEEPER does not replace the default app for \`.docx\`, \`.pdf\`, or other original extensions.
+6. If Windows already has a conflicting \`.keeper\` association or a different protected \`UserChoice\`, KEEPER refuses to overwrite it.
+7. Existing registry values left by previous KEEPER versions are not silently deleted or rewritten.
+
+The per-user registry location is deliberate: Windows documents that \`HKEY_CURRENT_USER\Software\Classes\` contains file-association settings for the interactive user, while \`HKEY_CLASSES_ROOT\` is a merged view of per-user and machine registrations. See Microsoft Learn: [HKEY_CLASSES_ROOT Key](https://learn.microsoft.com/en-us/windows/win32/sysinfo/hkey-classes-root-key) and [File Types](https://learn.microsoft.com/en-us/windows/win32/shell/fa-file-types).
+
+## Current implementation: .keeper double-click prompt
 
 1. The user selects an existing file in the **Protect File** page and enters a password.
 2. KEEPER derives a verifier using PBKDF2-HMAC-SHA256 with a random salt. It stores the verifier, canonical file path, extension, and the original default application executable path in a local policy file.
-3. KEEPER does not read or modify the original file contents. No package, alternate copy, or manual restore step is created when **Keep original file extension** is enabled.
-4. KEEPER registers an **Open with KEEPER** verb under the file type's Explorer context-menu commands. It does not register itself as the default app, modify the Windows UserChoice association, or change the file type's default icon.
-5. Selecting that context-menu command starts KEEPER with `--open-file <path>`. The app creates only the small `AccessPromptWindow`; it does not create the main dashboard.
-6. The in-app **Open selected file** command invokes the same prompt for a selected protected record.
-7. If the file has a policy record, a correct password starts the saved default application with the original path. Incorrect passwords keep the application from launching that file.
-8. If no policy record is found, the context command forwards the file to the saved normal application for that extension, when one is available.
-9. Removing a password deletes the local password record. If the optional `.keeper` filename extension was used, KEEPER restores the original filename and removes its hidden hard link.
+3. By default, KEEPER appends \`.keeper\` to the visible filename. This is a filename-extension change only. It does not convert or encrypt file contents.
+4. To support double-click, the app asks the user before registering the custom \`.keeper\` association for the current Windows account.
+5. When Windows launches KEEPER with \`--open-file <path>\`, the app creates only the small \`AccessPromptWindow\`; it does not create the main dashboard.
+6. A correct password opens the original file path through the saved default application. An incorrect password does not launch the file.
+7. Checking **Keep original file extension** preserves the original filename and extension, but normal double-click continues to open the existing application. The in-app **Open selected file** command still displays the KEEPER password prompt.
+8. Removing protection deletes the local password record. If the optional \`.keeper\` filename extension was used, KEEPER restores the original filename and removes its hidden hard link.
+
+## File and system changes
+
+- File data is never rewritten, encrypted, or converted by the password workflow.
+- In \`.keeper\` mode, the original file is renamed to append \`.keeper\`; a hidden hard link is created under \`Desktop\KEEPER\Aliases\` so the saved original application can open/save the same underlying data.
+- The extension mode requires the file and Desktop folder to be on the same drive.
+- No registry write occurs until the user accepts the one-time \`.keeper\` association confirmation. No association for common document formats is modified.
+- If the user declines the confirmation, protection is canceled before the original file is renamed and before a password record is saved.
 
 ## Scope and known bypasses
 
-- The Windows default application and file-type icon remain unchanged. Ordinary double-click continues to open the user's existing default app.
-- At startup, KEEPER removes its previous Open with/default-app registration metadata. If Windows still has KEEPER selected as the default app for an extension, KEEPER reports that extension; the user must select Word (or the previous app) once in Windows Default Apps because Windows protects that setting.
-- The Explorer command is associated with a file type, so it may appear in the right-click menu for other files of that same type, even if those individual files are not protected.
-- Opening the protected path from inside Word/Excel/PDF software, another process, or a direct file API does not trigger the password prompt.
-- Moving or renaming the file breaks the path-based record.
-- The optional `.keeper` filename mode requires the protected file and the Desktop folder to be on the same drive so its original-extension hard link can stay under `Desktop\KEEPER\Aliases`. For files on another drive, use **Keep original file extension**.
+- The prompt appears for \`.keeper\` double-clicks routed by the registered association and for in-app **Open selected file**.
+- Opening the original-extension hard link from inside Word/Excel/PDF software, another process, or a direct file API does not trigger a password prompt.
+- Moving or renaming the protected file breaks the path-based record.
 - The local metadata file is not protected against the current Windows user deleting or changing it.
-- File contents are not encrypted. This build is a convenience prompt for explicit KEEPER opens, not an access-control boundary for sensitive data.
+- File contents are not encrypted. This build is a convenience prompt, not an access-control boundary for sensitive data.
 
-## Future requirement: double-click interception and system-wide enforcement
+## Future requirement: system-wide enforcement
 
-A normal Windows file association is per extension, not per individual file. Changing the default handler for `.docx`, for example, affects all Word documents and their normal Explorer icons. KEEPER intentionally does not do that.
-
-To intercept all opens of only selected files while preserving normal app associations, and to prevent direct opens from applications, KEEPER needs a Windows file-system minifilter driver and companion user-mode service. A dedicated Explorer shell extension could improve per-file Explorer integration, but would still not provide system-wide enforcement.
-
-The intended system-wide architecture is:
-
-1. **Desktop application** — select files, set or change passwords, review protected-file status, and respond to access requests.
-2. **User-mode service** — maintain protected-file policy, verify salted password verifiers, display the small password prompt when the filter requests authorization, and manage narrowly scoped access grants.
-3. **Windows file-system minifilter** — register for relevant file I/O operations and deny unauthorized access before requests reach the file system.
-4. **Filter/service communication** — use documented Filter Manager communication ports. The kernel component must not display UI or synchronously wait on arbitrary user-interface work without a carefully designed request lifecycle.
-5. **Access-grant policy** — scope grants to the intended file and process/session, account for child processes and memory-mapped access, and expire grants predictably.
-
-## Required validation before claiming full protection
-
-- Direct path opens, Explorer opens, application file dialogs, previews, indexing, memory-mapped files, and concurrent access.
-- Incorrect password, service crash, driver unload, sleep/resume, sign-out, and restart.
-- Administrator and recovery behavior, backups, file ownership, and alternate data paths.
-- Correct driver signing, supported Windows versions, install/update/uninstall, and a recovery route.
-- File content, path, extension, and format remain intact after protection is enabled and removed.
-
-The minifilter, service, and system-wide enforcement tests are **not implemented in this repository yet**.
+True enforcement for direct application and file API opens requires a Windows file-system minifilter driver and companion user-mode service. Those components are not implemented in this repository. A dedicated Explorer shell extension could improve Explorer integration but would not provide system-wide enforcement.
