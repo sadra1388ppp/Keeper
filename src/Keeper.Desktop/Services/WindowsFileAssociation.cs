@@ -22,7 +22,7 @@ public static class WindowsFileAssociation
         extension = NormalizeExtension(extension);
         var executablePath = GetCurrentExecutablePath();
         var verbPath = GetContextMenuVerbPath(extension);
-        var commandPath = verbPath + @"\\command";
+        var commandPath = verbPath + @"\command";
 
         using (var verb = Registry.CurrentUser.CreateSubKey(verbPath, writable: true)
                           ?? throw new InvalidOperationException("Could not register the KEEPER Explorer command."))
@@ -119,8 +119,8 @@ public static class WindowsFileAssociation
 
     private static string GetContextMenuVerbPath(string extension)
     {
-        return @"Software\\Classes\\SystemFileAssociations\\" + extension +
-               @"\\shell\\" + ContextMenuVerb;
+        return @"Software\Classes\SystemFileAssociations\" + extension +
+               @"\shell\" + ContextMenuVerb;
     }
 
     private static string GetCurrentExecutablePath()
