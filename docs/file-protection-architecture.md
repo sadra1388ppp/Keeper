@@ -1,9 +1,24 @@
 # KEEPER File Protection — System Architecture
 
 **Document status:** Architecture baseline / design under validation  
-**Current implementation status:** UI foundation only. No file-system enforcement is installed.
+**Current implementation status:** UI foundation plus a standalone authenticated-stream cryptography prototype. No Windows Service, interactive Agent, minifilter, or file-system enforcement is installed.
 
 > **Important:** This document describes the target design and the engineering decisions that must be validated. It is not evidence that KEEPER currently locks files. The existing <code>.keeper</code> package encryption feature remains separate and unchanged.
+
+---
+
+## Implementation status in the repository
+
+The repository currently contains these pieces:
+
+- The existing KEEPER WPF management UI and the original `.keeper` package encryption/decryption workflow.
+- A minimal access-prompt view. It collects a string only; it does not authenticate a user or grant access.
+- `Keeper.Protection.Security/ProtectionFileCipher`, a standalone stream-format prototype. It creates a random per-stream data key, wraps it with a password-derived key using PBKDF2-HMAC-SHA256, encrypts authenticated chunks with AES-GCM, and authenticates a footer that records length and chunk count.
+- Unit tests for large-file round-trip, empty-file round-trip, wrong password, modified ciphertext, truncated input, and randomized output.
+
+The stream cipher is deliberately **not connected to the Desktop UI and does not modify user files**. Its caller must decrypt into a temporary destination and commit only after the final footer/tag verifies. It is not yet a crash-safe in-place file transformation and must not be presented as a completed file-protection engine.
+
+Still missing: the Windows Service, per-user Agent lifecycle and IPC, protection catalog and durable operation journal, a working native minifilter, the approved physical storage representation, a signed installer, and VM integration testing. The UI must continue to report that the protection engine is not installed until those components are deployed and verified.
 
 ---
 
