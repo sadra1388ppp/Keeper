@@ -15,5 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Keeper.Core\Keeper.Core.csproj" />
+      <ProjectReference Include="..\..\src\Keeper.Protection.Security\Keeper.Protection.Security.csproj" />
   </ItemGroup>
 </Project>
