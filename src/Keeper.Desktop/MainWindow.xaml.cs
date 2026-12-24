@@ -175,7 +175,6 @@ public partial class MainWindow : Window
 
             var originalExtension = Path.GetExtension(filePath);
             var keepOriginalExtension = KeepOriginalExtensionCheckBox.IsChecked == true;
-            var handlerExtension = keepOriginalExtension ? originalExtension : ".keeper";
 
             var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(originalExtension);
 
