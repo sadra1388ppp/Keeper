@@ -6,6 +6,15 @@ namespace Keeper.Tests;
 public sealed class WindowsFileAssociationTests
 {
     [Fact]
+    public void IsKeeperFileAssociationRegistered_IsReadOnlyAndDoesNotThrow()
+    {
+        var exception = Record.Exception(
+            () => WindowsFileAssociation.IsKeeperFileAssociationRegistered());
+
+        Assert.Null(exception);
+    }
+
+    [Fact]
     public void GetDefaultApplication_QueriesKnownWindowsExtensionWithoutThrowing()
     {
         var exception = Record.Exception(
