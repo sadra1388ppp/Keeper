@@ -328,8 +328,8 @@
                                             Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Stretch" Margin="0,12,0,0"
                                             MinHeight="42"/>
-                                    <Border Background="{DynamicResource.InputBackground}"
-                                            BorderBrush="{DynamicResource.LineBrush}"
+                                    <Border Background="{DynamicResource InputBackground}"
+                                            BorderBrush="{DynamicResource LineBrush}"
                                             BorderThickness="1" CornerRadius="9" Padding="12"
                                             Margin="0,18,0,0">
                                         <TextBlock Text="Explorer double-click gate only: after registering KEEPER, choose it as the default opener for this extension. All files with that extension pass through KEEPER; unprotected files are forwarded to their saved app. Opening from inside another app, or moving/renaming the protected file, can bypass this path-based gate. Full system-wide blocking requires a Windows file-system driver."
