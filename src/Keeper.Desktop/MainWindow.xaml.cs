@@ -63,14 +63,14 @@ public partial class MainWindow : Window
         ApplyResponsiveLayout();
 
         if (_protectedFiles.Any(record =>
-                string.Equals(record.Extension, ".keeper", StringComparison.OrdinalIgnoreCase)) &&
+                string.Equals(record.Extension, WindowsFileAssociation.ProtectedFileExtension, StringComparison.OrdinalIgnoreCase)) &&
             !WindowsFileAssociation.IsKeeperFileAssociationRegistered())
         {
             var approval = MessageBox.Show(
                 this,
-                "This installation already has protected .keeper files. To make double-click show their KEEPER password prompt, Windows needs one per-user association for .keeper only. " +
+                "This installation already has protected .keeperprotected files. To make double-click show their KEEPER password prompt, Windows needs one per-user association for .keeperprotected only. " +
                 "Existing Word, PDF, and other file associations will not be changed. Allow this setting?",
-                "Enable double-click for existing .keeper files",
+                "Enable double-click for existing .keeperprotected files",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
@@ -84,7 +84,7 @@ public partial class MainWindow : Window
                 {
                     KeeperDiagnostics.LogException(exception, "RegisterKeeperFileAssociationForExistingFiles");
                     ShowMessage(
-                        "The .keeper association was not changed. " + exception.Message,
+                        "The .keeperprotected association was not changed. " + exception.Message,
                         "Association was not installed");
                 }
             }
@@ -230,11 +230,11 @@ public partial class MainWindow : Window
             {
                 var approval = MessageBox.Show(
                     this,
-                    "To make double-click open this protected file in KEEPER, Windows needs one per-user association for the .keeper extension. " +
-                    "This affects only files ending in .keeper; it does not change .docx, .pdf, Word, Excel, or their icons. " +
-                    "The KEEPER icon will be used for .keeper files. No system-wide setting or other file type will be changed.\n\n" +
+                    "To make double-click open this protected file in KEEPER, Windows needs one per-user association for the .keeperprotected extension. " +
+                    "This affects only files ending in .keeperprotected; it does not change .docx, .pdf, Word, Excel, or their icons. " +
+                    "The KEEPER icon will be used for .keeperprotected files. No system-wide setting or other file type will be changed.\n\n" +
                     "Allow KEEPER to add this one setting for your Windows account?",
-                    "Allow .keeper file association",
+                    "Allow .keeperprotected file association",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
 
@@ -266,17 +266,17 @@ public partial class MainWindow : Window
 
             ProtectResultText.Text = keepOriginalExtension
                 ? "Password saved. The original name and extension were preserved. Use Open selected file in KEEPER to see the password prompt."
-                : "Password saved. The filename now ends in .keeper. Double-click opens the KEEPER password prompt; the file contents were not converted or encrypted.";
+                : "Password saved. The filename now ends in .keeperprotected. Double-click opens the KEEPER password prompt; the file contents were not converted or encrypted.";
 
             SetStatus("File password registered.");
 
             var openInstruction = keepOriginalExtension
                 ? "Because the original extension was kept, Windows' normal double-click still opens the original application. To enter the KEEPER password, select the file in KEEPER and click 'Open selected file'."
-                : "Double-click the .keeper file to open the KEEPER password prompt. After the correct password, the original application opens the file.";
+                : "Double-click the .keeperprotected file to open the KEEPER password prompt. After the correct password, the original application opens the file.";
 
             var associationNote = keepOriginalExtension
                 ? "No Windows file association was changed."
-                : "Only the .keeper association was added after your approval. The default applications for .docx, .pdf, and other original file types were not changed.";
+                : "Only the .keeperprotected association was added after your approval. The default applications for .docx, .pdf, and other original file types were not changed.";
 
             ShowMessage(
                 "The password record was saved for " + record.FileName + ".\n\n" +

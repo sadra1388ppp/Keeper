@@ -6,17 +6,18 @@ using Microsoft.Win32;
 namespace Keeper.Desktop.Services;
 
 /// <summary>
-/// Manages only KEEPER's private .keeper file type. Registration is never automatic:
+/// Manages only KEEPER's private .keeperprotected file type. Registration is never automatic:
 /// the UI must obtain the user's explicit approval before calling RegisterKeeperFileAssociation.
 /// </summary>
 public static class WindowsFileAssociation
 {
+    public const string ProtectedFileExtension = ".keeperprotectedprotected";
     private const uint AssociationChanged = 0x08000000;
-    private const string KeeperExtensionPath = @"Software\Classes\.keeper";
+    private const string KeeperExtensionPath = @"Software\Classes\.keeperprotected";
     private const string KeeperProgId = "KEEPER.PasswordProtectedFile";
     private const string KeeperProgIdPath = @"Software\Classes\KEEPER.PasswordProtectedFile";
     private const string UserChoicePath =
-        @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.keeper\UserChoice";
+        @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.keeperprotected\UserChoice";
 
     /// <summary>
     /// Read-only check. A different Windows UserChoice always takes precedence.
@@ -47,7 +48,7 @@ public static class WindowsFileAssociation
     }
 
     /// <summary>
-    /// Adds a per-user association for the custom .keeper extension only.
+    /// Adds a per-user association for the custom .keeperprotected extension only.
     /// Call only after a clear user-consent dialog. Conflicting associations are never overwritten.
     /// </summary>
     public static void RegisterKeeperFileAssociation()
@@ -61,14 +62,14 @@ public static class WindowsFileAssociation
         var executablePath = GetCurrentExecutablePath();
 
         using (var extension = Registry.CurrentUser.CreateSubKey(KeeperExtensionPath, writable: true)
-                              ?? throw new InvalidOperationException("Could not register the .keeper file extension."))
+                              ?? throw new InvalidOperationException("Could not register the .keeperprotected file extension."))
         {
             var existingProgId = extension.GetValue(null) as string;
             if (!string.IsNullOrWhiteSpace(existingProgId) &&
                 !string.Equals(existingProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    "The .keeper extension is already associated with another application. KEEPER did not overwrite it.");
+                    "The .keeperprotected extension is already associated with another application. KEEPER did not overwrite it.");
             }
 
             extension.SetValue(null, KeeperProgId, RegistryValueKind.String);
@@ -158,7 +159,7 @@ public static class WindowsFileAssociation
                 !string.Equals(selectedProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    "Windows already has another app selected for .keeper. KEEPER will not change that selection.");
+                    "Windows already has another app selected for .keeperprotected. KEEPER will not change that selection.");
             }
         }
 
@@ -168,18 +169,18 @@ public static class WindowsFileAssociation
             !string.Equals(currentUserProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                "The .keeper extension is already registered by another application. KEEPER left it unchanged.");
+                "The .keeperprotected extension is already registered by another application. KEEPER left it unchanged.");
         }
 
         if (string.IsNullOrWhiteSpace(currentUserProgId))
         {
-            using var effectiveExtension = Registry.ClassesRoot.OpenSubKey(".keeper", writable: false);
+            using var effectiveExtension = Registry.ClassesRoot.OpenSubKey(".keeperprotected", writable: false);
             var machineProgId = effectiveExtension?.GetValue(null) as string;
             if (!string.IsNullOrWhiteSpace(machineProgId) &&
                 !string.Equals(machineProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
             {
                 throw new InvalidOperationException(
-                    "Another application already owns the .keeper extension. KEEPER will not replace its association.");
+                    "Another application already owns the .keeperprotected extension. KEEPER will not replace its association.");
             }
         }
     }

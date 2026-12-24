@@ -93,8 +93,8 @@ public sealed class FileProtectionStoreTests : IDisposable
         var store = new FileProtectionStore(Path.Combine(_root, "keeper-extension-policy"));
         var record = store.Protect(originalPath, "Keeper extension password!23", _fakeApplicationPath, keepOriginalExtension: false);
 
-        Assert.EndsWith(".docx.keeper", record.FilePath, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(".keeper", record.Extension);
+        Assert.EndsWith(".docx.keeperprotected", record.FilePath, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(".keeperprotected", record.Extension);
         Assert.Equal(".docx", record.OriginalExtension);
         Assert.False(File.Exists(originalPath));
         Assert.True(File.Exists(record.FilePath));

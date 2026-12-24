@@ -253,7 +253,7 @@
                                                Foreground="{DynamicResource TextPrimary}"
                                                FontSize="23" FontWeight="Bold"
                                                Margin="0,10,0,5"/>
-                                    <TextBlock Text="Choose a file and assign its access password. For double-click password prompts, KEEPER uses its own .keeper filename extension. The file contents are never converted or encrypted."
+                                    <TextBlock Text="Choose a file and assign its access password. For double-click password prompts, KEEPER uses its own .keeperprotected filename extension. The file contents are never converted or encrypted."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="12" TextWrapping="Wrap" Margin="0,0,0,18"/>
 
@@ -283,7 +283,7 @@
                                             <TextBlock Text="Keep original file extension"
                                                        Foreground="{DynamicResource TextPrimary}"
                                                        FontWeight="SemiBold" FontSize="11"/>
-                                            <TextBlock Text="Leave unchecked to append .keeper and open the KEEPER password prompt on double-click. KEEPER asks before adding the .keeper association for your Windows account. Check this to keep the original extension; then use Open selected file inside KEEPER for the password prompt."
+                                            <TextBlock Text="Leave unchecked to append .keeperprotected and open the KEEPER password prompt on double-click. KEEPER asks before adding the .keeperprotected association for your Windows account. Check this to keep the original extension; then use Open selected file inside KEEPER for the password prompt."
                                                        Foreground="{DynamicResource TextMuted}"
                                                        FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
                                         </StackPanel>
@@ -348,14 +348,14 @@
                                             Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Stretch" Margin="0,8,0,0"
                                             MinHeight="42"/>
-                                    <TextBlock Text="Double-click opens the KEEPER password prompt for .keeper files after you approve the one-time Windows association. Files that keep their original extension still open normally; use Open selected file here to show their password prompt."
+                                    <TextBlock Text="Double-click opens the KEEPER password prompt for .keeperprotected files after you approve the one-time Windows association. Files that keep their original extension still open normally; use Open selected file here to show their password prompt."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
                                     <Border Background="{DynamicResource InputBackground}"
                                             BorderBrush="{DynamicResource LineBrush}"
                                             BorderThickness="1" CornerRadius="9" Padding="12"
                                             Margin="0,18,0,0">
-                                        <TextBlock Text="KEEPER never changes the default app for Word, PDF, or other original file types. It adds only the .keeper association after your explicit approval. The .keeper file type uses the KEEPER icon."
+                                        <TextBlock Text="KEEPER never changes the default app for Word, PDF, or other original file types. It adds only the .keeperprotected association after your explicit approval. The .keeperprotected file type uses the KEEPER icon."
                                                    Foreground="{DynamicResource TextMuted}"
                                                    FontSize="10" TextWrapping="Wrap"/>
                                     </Border>

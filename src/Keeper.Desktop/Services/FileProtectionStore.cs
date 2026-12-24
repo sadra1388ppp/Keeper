@@ -9,7 +9,7 @@ namespace Keeper.Desktop.Services;
 
 /// <summary>
 /// Stores password verifiers without changing file contents. When requested,
-/// it can append .keeper to the file name and keep a hidden same-volume hard-link
+/// it can append .keeperprotected to the file name and keep a hidden same-volume hard-link
 /// with the original extension so the original application can still open/save it.
 /// </summary>
 public sealed class FileProtectionStore
@@ -101,19 +101,19 @@ public sealed class FileProtectionStore
         if (string.IsNullOrWhiteSpace(originalExtension))
             throw new InvalidOperationException("Files without an extension are not supported.");
 
-        var actualPath = keepOriginalExtension ? originalPath : originalPath + ".keeper";
+        var actualPath = keepOriginalExtension ? originalPath : originalPath + WindowsFileAssociation.ProtectedFileExtension;
         var openPath = originalPath;
         string? aliasDirectory = null;
         var movedOriginal = false;
         var createdAlias = false;
 
         if (!keepOriginalExtension && File.Exists(actualPath))
-            throw new IOException("A file with the .keeper extension already exists beside the selected file.");
+            throw new IOException("A file with the .keeperprotected extension already exists beside the selected file.");
 
         if (!keepOriginalExtension && !IsSameVolume(originalPath, _aliasRoot))
         {
             throw new InvalidOperationException(
-                "To keep all KEEPER-created folders on the Desktop, the selected file and Desktop must be on the same drive when using the .keeper extension option. Choose Keep original file extension for files on another drive.");
+                "To keep all KEEPER-created folders on the Desktop, the selected file and Desktop must be on the same drive when using the .keeperprotected extension option. Choose Keep original file extension for files on another drive.");
         }
 
         lock (_sync)
@@ -147,12 +147,12 @@ public sealed class FileProtectionStore
                     movedOriginal = true;
 
                     if (!OperatingSystem.IsWindows())
-                        throw new PlatformNotSupportedException("The .keeper extension option requires Windows NTFS hard links.");
+                        throw new PlatformNotSupportedException("The .keeperprotected extension option requires Windows NTFS hard links.");
 
                     Directory.CreateDirectory(_aliasRoot);
                     aliasDirectory = Path.Combine(
                         _aliasRoot,
-                        ".keeper-open-" + Guid.NewGuid().ToString("N"));
+                        ".keeperprotected-open-" + Guid.NewGuid().ToString("N"));
                     Directory.CreateDirectory(aliasDirectory);
                     File.SetAttributes(aliasDirectory, File.GetAttributes(aliasDirectory) | FileAttributes.Hidden);
 
