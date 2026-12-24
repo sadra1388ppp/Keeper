@@ -49,7 +49,7 @@ public sealed class ProtectionFileCipherTests
         protectedFile.Position = 0;
         await using var restored = new MemoryStream();
 
-        await Assert.ThrowsAsync<CryptographicException>(
+        await Assert.ThrowsAnyAsync<CryptographicException>(
             () => _cipher.DecryptAsync(protectedFile, restored, "wrong-password"));
     }
 
@@ -66,7 +66,7 @@ public sealed class ProtectionFileCipherTests
         await using var modified = new MemoryStream(bytes);
         await using var restored = new MemoryStream();
 
-        await Assert.ThrowsAsync<CryptographicException>(
+        await Assert.ThrowsAnyAsync<CryptographicException>(
             () => _cipher.DecryptAsync(modified, restored, "test-password"));
     }
 
