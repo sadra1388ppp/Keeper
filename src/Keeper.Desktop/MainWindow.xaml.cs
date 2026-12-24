@@ -436,6 +436,8 @@ public partial class MainWindow : Window
                         Path.GetFileName(source),
                         new FileInfo(destination).Length,
                         originalMovedToRecycleBin ? "Completed; original in Recycle Bin" : "Completed");
+                    if (originalMovedToRecycleBin)
+                        _encryptFiles.Remove(source);
                     completed++;
                 }
                 catch (OperationCanceledException)

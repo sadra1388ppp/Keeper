@@ -423,11 +423,12 @@
                                     </Grid>
 
                                     <CheckBox x:Name="MoveOriginalToRecycleBinCheckBox"
-                                              Content="Move original files to Recycle Bin after verification"
+                                              Content="Move original files to Recycle Bin after verification (recommended)"
+                                              IsChecked="True"
                                               Foreground="{DynamicResource TextPrimary}"
                                               Margin="0,14,0,2"
-                                              ToolTip="Optional. The source is moved only after KEEPER decrypts the new package and verifies that its bytes match the source."/>
-                                    <TextBlock Text="After encryption, double-click the .keeper package (not the original file) to enter its password and open it with the default app. The original stays in place unless you enable the Recycle Bin option."
+                                              ToolTip="Only after KEEPER decrypts the new package and verifies its bytes. You can restore the original from the Recycle Bin."/>
+                                    <TextBlock Text="After encryption, double-click the .keeper package (not the original file) to enter its password and open it with the default app. The original is moved to the Recycle Bin after verification by default; uncheck the option to keep it. Recycle Bin removal is reversible, not secure erasure."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0"/>
 

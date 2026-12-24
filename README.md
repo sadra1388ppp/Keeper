@@ -19,7 +19,7 @@ Keeper is a Windows desktop application for encrypting files into the custom `.k
 - On first launch, KEEPER registers the custom `.keeper` extension for the current Windows user. The registration can also be repeated from Settings.
 - Encrypting `report.pdf` creates `report.pdf.keeper`. Double-click the `.keeper` package to open KEEPER's password prompt; after successful authentication, KEEPER opens a temporary decrypted copy with the default PDF application.
 - Editing takes place in the temporary working copy. Keep KEEPER open; after closing the external app, use **Update original package** to save changes back into the encrypted package, or **Discard changes** to remove the temporary copy.
-- The original source file is kept by default. The optional Recycle Bin setting moves it only after KEEPER decrypts the new package and verifies the restored bytes against the original. This is reversible and is not secure erasure.
+- The original source file is moved to the Recycle Bin after KEEPER decrypts the new package and verifies that the restored bytes match the original; this option is enabled by default and can be unchecked. This is reversible and is not secure erasure.
 - This workflow protects the `.keeper` package. It does not intercept a double-click on the original `.pdf`, `.docx`, or other original extension.
 
 ## Security notes

@@ -30,7 +30,7 @@ The feature is intended to provide password-based access control for individual 
 
 - The first practical release uses an encrypted <code>.keeper</code> package (for example, <code>Report.pdf.keeper</code>) so Windows can route a double-click to KEEPER without a kernel driver.
 - Opening a <code>.keeper</code> package starts KEEPER, prompts for the password, authenticates/decrypts to a temporary working copy, and opens that copy with the default application associated with the original extension.
-- The original source is kept by default. An optional action can move it to the Recycle Bin after verifying the encrypted package; this is reversible and is not secure erasure.
+- The original source is moved to the Recycle Bin by default after KEEPER fully decrypts the new package and verifies that the restored bytes match the source; the user can uncheck this behavior. This is reversible and is not secure erasure.
 - The password prompt is compact and professional: product name, item name, password field, Continue, Cancel. No decorative terminal output or dense status panels.
 - Closing the main Desktop window does not stop protection. A per-user Agent and the Windows Service are independent processes.
 - The user can create/open file packages from the KEEPER management UI and Windows Explorer. Transparent in-place file-system protection remains a separate future feature.
