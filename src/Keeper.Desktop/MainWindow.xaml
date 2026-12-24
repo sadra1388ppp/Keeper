@@ -48,7 +48,7 @@
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="↗" FontSize="18" Width="30" VerticalAlignment="Center"/>
-                            <TextBlock Text="Encrypt files" VerticalAlignment="Center"/>
+                            <TextBlock Text="Protect files" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="DecryptNav" Style="{StaticResource NavigationButton}" Tag="2"
@@ -422,9 +422,18 @@
                                                 Height="44" Padding="12,9"/>
                                     </Grid>
 
+                                    <CheckBox x:Name="MoveOriginalToRecycleBinCheckBox"
+                                              Content="Move original files to Recycle Bin after verification"
+                                              Foreground="{DynamicResource TextPrimary}"
+                                              Margin="0,14,0,2"
+                                              ToolTip="Optional. The source is moved only after KEEPER decrypts the new package and verifies that its bytes match the source."/>
+                                    <TextBlock Text="After encryption, double-click the .keeper package (not the original file) to enter its password and open it with the default app. The original stays in place unless you enable the Recycle Bin option."
+                                               Foreground="{DynamicResource TextMuted}"
+                                               FontSize="11" TextWrapping="Wrap" Margin="0,3,0,0"/>
+
                                     <ProgressBar x:Name="EncryptProgress" Height="7"
                                                  Minimum="0" Maximum="100" Margin="0,18,0,14"/>
-                                    <Button x:Name="EncryptButton" Content="Encrypt selected items"
+                                    <Button x:Name="EncryptButton" Content="Protect selected items"
                                             Click="Encrypt_Click" HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center" MinHeight="46"
                                             Padding="16,12" Margin="0"/>
@@ -649,6 +658,19 @@
                                     </StackPanel>
                                 </Border>
                             </Grid>
+
+                            <Border Style="{StaticResource CardSurface}" Margin="0,18,0,0" Padding="18">
+                                <StackPanel>
+                                    <TextBlock Text="Open encrypted files with KEEPER" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock Text="Register the .keeper file type for this Windows user. After registration, double-clicking a KEEPER package opens the password prompt, then launches the original file in its default app."
+                                               Foreground="{DynamicResource TextMuted}" FontSize="12"
+                                               TextWrapping="Wrap" Margin="0,8,0,12"/>
+                                    <Button Content="Register KEEPER as .keeper opener"
+                                            Style="{StaticResource SecondaryButton}"
+                                            Click="RegisterPackageAssociation_Click"
+                                            HorizontalAlignment="Left" Padding="14,10"/>
+                                </StackPanel>
+                            </Border>
 
                             <Border Style="{StaticResource CardSurface}" Margin="0,18,0,0" Padding="18">
                                 <TextBlock Text="Important: lost passwords cannot be recovered."

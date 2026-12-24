@@ -1,7 +1,7 @@
 # KEEPER File Protection — System Architecture
 
 **Document status:** Architecture baseline / design under validation  
-**Current implementation status:** UI foundation plus a standalone authenticated-stream cryptography prototype. No Windows Service, interactive Agent, minifilter, or file-system enforcement is installed.
+**Current implementation status:** WPF package encryption/decryption, current-user `.keeper` shell association, password prompt on `.keeper` package launch, default-app opening through a temporary decrypted working copy, and standalone authenticated-stream/copy-transaction prototypes. No Windows Service, interactive Agent, minifilter, or transparent file-system enforcement is installed.
 
 > **Important:** This document describes the target design and the engineering decisions that must be validated. It is not evidence that KEEPER currently locks files. The existing <code>.keeper</code> package encryption feature remains separate and unchanged.
 
@@ -12,7 +12,7 @@
 The repository currently contains these pieces:
 
 - The existing KEEPER WPF management UI and the original `.keeper` package encryption/decryption workflow.
-- A minimal access-prompt view. It collects a string only; it does not authenticate a user or grant access.
+- An access-prompt view used when a `.keeper` package is opened from Windows Explorer. The prompt collects the password; the existing package decryptor authenticates it before creating a temporary working copy. The prompt alone is not an access-control boundary.
 - `Keeper.Protection.Security/ProtectionFileCipher`, a standalone stream-format prototype. It creates a random per-stream data key, wraps it with a password-derived key using PBKDF2-HMAC-SHA256, encrypts authenticated chunks with AES-GCM, and authenticates a footer that records length and chunk count.
 - Unit tests for large-file round-trip, empty-file round-trip, wrong password, modified ciphertext, truncated input, and randomized output.
 
@@ -28,11 +28,12 @@ The feature is intended to provide password-based access control for individual 
 
 ### Required user experience
 
-- A protected item keeps its normal visible name, extension, and directory location (for example, <code>Report.pdf</code> remains <code>Report.pdf</code>).
-- Opening a protected item requires authentication, without opening the KEEPER Desktop window first.
+- The first practical release uses an encrypted <code>.keeper</code> package (for example, <code>Report.pdf.keeper</code>) so Windows can route a double-click to KEEPER without a kernel driver.
+- Opening a <code>.keeper</code> package starts KEEPER, prompts for the password, authenticates/decrypts to a temporary working copy, and opens that copy with the default application associated with the original extension.
+- The original source is kept by default. An optional action can move it to the Recycle Bin after verifying the encrypted package; this is reversible and is not secure erasure.
 - The password prompt is compact and professional: product name, item name, password field, Continue, Cancel. No decorative terminal output or dense status panels.
 - Closing the main Desktop window does not stop protection. A per-user Agent and the Windows Service are independent processes.
-- The user can protect and unprotect files/folders from the KEEPER management UI.
+- The user can create/open file packages from the KEEPER management UI and Windows Explorer. Transparent in-place file-system protection remains a separate future feature.
 - The existing Encrypt / Decrypt workflow continues to create and open <code>.keeper</code> packages; it is not repurposed as the transparent protection engine.
 
 ### Security contract

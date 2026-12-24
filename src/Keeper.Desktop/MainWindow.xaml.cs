@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
 using Keeper.Core.Models;
@@ -25,9 +26,11 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _activeOperation;
     private KeeperSettings _settings;
     private bool _isSyncingPasswordFields;
+    private readonly string? _startupPackagePath;
 
-    public MainWindow()
+    public MainWindow(string? startupPackagePath = null)
     {
+        _startupPackagePath = startupPackagePath;
         InitializeComponent();
 
         _settings = _dataStore.LoadSettings();
@@ -52,30 +55,31 @@ public partial class MainWindow : Window
         UpdateNavigationState(0);
     }
 
-    private void Window_Loaded(object sender, RoutedEventArgs e)
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         var workArea = SystemParameters.WorkArea;
-        if (workArea.IsEmpty || workArea.Width <= 0 || workArea.Height <= 0)
-            return;
+        if (!workArea.IsEmpty && workArea.Width > 0 && workArea.Height > 0)
+        {
+            MinWidth = Math.Min(1040, workArea.Width * 0.82);
+            MinHeight = Math.Min(640, workArea.Height * 0.82);
+            Width = Math.Min(1360, workArea.Width * 0.90);
+            Height = Math.Min(860, workArea.Height * 0.90);
+            Left = workArea.Left + (workArea.Width - Width) / 2;
+            Top = workArea.Top + (workArea.Height - Height) / 2;
+        }
 
-        // Start at a familiar desktop size while keeping the entire window
-        // inside the usable screen area (excluding the taskbar).
-        MinWidth = Math.Min(1040, workArea.Width * 0.82);
-        MinHeight = Math.Min(640, workArea.Height * 0.82);
-
-        Width = Math.Min(1360, workArea.Width * 0.90);
-        Height = Math.Min(860, workArea.Height * 0.90);
-
-        Left = workArea.Left + (workArea.Width - Width) / 2;
-        Top = workArea.Top + (workArea.Height - Height) / 2;
         WindowState = WindowState.Normal;
-
-        // Always land on the complete home dashboard at startup.
         MainTabs.SelectedIndex = 0;
         PageTitle.Text = "Dashboard";
         PageSubtitle.Text = "A calm, secure place for your important files.";
         UpdateNavigationState(0);
         ApplyResponsiveLayout();
+
+        if (!string.IsNullOrWhiteSpace(_startupPackagePath))
+        {
+            NavigateTo(2);
+            await OpenPackageFromShellAsync(_startupPackagePath);
+        }
     }
 
     private void Window_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -110,7 +114,7 @@ public partial class MainWindow : Window
         var page = index switch
         {
             0 => ("Dashboard", "A simple place to protect and access your files."),
-            1 => ("Encrypt files", "Turn any file into a protected .keeper package."),
+            1 => ("Protect files", "Create password-protected .keeper files."),
             2 => ("Decrypt files", "Restore files or open them with another application."),
             3 => ("File protection", "Manage Windows-level protection for files and folders."),
             4 => ("Activity", "A private, local record of recent operations."),
@@ -393,7 +397,7 @@ public partial class MainWindow : Window
                 try
                 {
                     operation.Token.ThrowIfCancellationRequested();
-                    var name = Path.GetFileNameWithoutExtension(source) + ".keeper";
+                    var name = Path.GetFileName(source) + ".keeper";
                     var destination = GetUniquePath(Path.Combine(outputFolder, name));
                     var progress = new Progress<TransferProgress>(p =>
                     {
@@ -401,7 +405,36 @@ public partial class MainWindow : Window
                         StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
                     });
                     await _encryptor.EncryptAsync(source, destination, password, progress, operation.Token);
-                    AddHistory("Encrypt", Path.GetFileName(source), new FileInfo(source).Length, "Completed");
+
+                    var originalMovedToRecycleBin = false;
+                    if (MoveOriginalToRecycleBinCheckBox.IsChecked == true)
+                    {
+                        try
+                        {
+                            StatusText.Text = "Verifying encrypted package before moving the original...";
+                            await VerifyEncryptedPackageMatchesSourceAsync(
+                                source, destination, password, operation.Token);
+
+                            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
+                                source,
+                                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                            originalMovedToRecycleBin = true;
+                        }
+                        catch (Exception verificationOrRecycleError)
+                        {
+                            failures.Add(
+                                Path.GetFileName(source) +
+                                " was encrypted, but the original was kept: " +
+                                verificationOrRecycleError.Message);
+                        }
+                    }
+
+                    AddHistory(
+                        "Encrypt",
+                        Path.GetFileName(source),
+                        new FileInfo(destination).Length,
+                        originalMovedToRecycleBin ? "Completed; original in Recycle Bin" : "Completed");
                     completed++;
                 }
                 catch (OperationCanceledException)
@@ -569,6 +602,71 @@ public partial class MainWindow : Window
             return;
         }
 
+        try
+        {
+            await OpenPackageCoreAsync(package, password, applicationPath);
+        }
+        catch (Exception ex)
+        {
+            ShowMessage(ex.Message, "Unable to open package");
+        }
+    }
+
+    private async Task OpenPackageFromShellAsync(string packagePath)
+    {
+        if (!File.Exists(packagePath) ||
+            !string.Equals(Path.GetExtension(packagePath), ".keeper", StringComparison.OrdinalIgnoreCase))
+        {
+            ShowMessage("The selected KEEPER package could not be found.", "Unable to open file");
+            return;
+        }
+
+        packagePath = Path.GetFullPath(packagePath);
+        if (!_decryptFiles.Contains(packagePath, StringComparer.OrdinalIgnoreCase))
+            _decryptFiles.Add(packagePath);
+        DecryptFilesList.SelectedItem = packagePath;
+
+        while (true)
+        {
+            var prompt = new Views.FileAccessPromptWindow(Path.GetFileName(packagePath))
+            {
+                Owner = this
+            };
+
+            if (prompt.ShowDialog() != true)
+                return;
+
+            var password = prompt.EnteredPassword;
+            try
+            {
+                await OpenPackageCoreAsync(packagePath, password, string.Empty);
+                return;
+            }
+            catch (CryptographicException)
+            {
+                var retry = MessageBox.Show(
+                    this,
+                    "The password is incorrect, or this package has been damaged. Would you like to try again?",
+                    "Access denied",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning);
+
+                if (retry != MessageBoxResult.Yes)
+                    return;
+            }
+            catch (Exception ex)
+            {
+                ShowMessage(ex.Message, "Unable to open package");
+                return;
+            }
+        }
+    }
+
+    private async Task OpenPackageCoreAsync(
+        string package,
+        string password,
+        string applicationPath)
+    {
         var workingDirectory = Path.Combine(_temporaryRoot, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(workingDirectory);
         SetBusy(true);
@@ -580,9 +678,19 @@ public partial class MainWindow : Window
                 DecryptProgress.Value = p.Percent;
                 StatusText.Text = p.Operation + " · " + p.Percent.ToString("0") + "%";
             });
-            var result = await _decryptor.DecryptAsync(package, workingDirectory, password, progress);
-            if (result.EntryType == "FolderArchive")
-                throw new InvalidOperationException("This package contains a folder. Use Decrypt & Save to restore the folder safely.");
+
+            var result = await _decryptor.DecryptAsync(
+                package,
+                workingDirectory,
+                password,
+                progress);
+
+            if (result.EntryType != "File")
+            {
+                throw new InvalidOperationException(
+                    "This release opens files from Explorer. Folder packages must be restored from the Decrypt page.");
+            }
+
             ApplicationLauncher.Open(result.OutputPath, applicationPath);
 
             var session = new EditSession
@@ -592,19 +700,21 @@ public partial class MainWindow : Window
                 WorkingDirectory = workingDirectory,
                 OriginalFileName = result.OriginalFileName
             };
+
             _sessions.Add(session);
-            DetectedFileTypeText.Text = "Detected: " + FileTypeDetector.Describe(result.OriginalFileName) +
-                ". After closing the external application, select the session and finish editing.";
+            DetectedFileTypeText.Text =
+                "Detected: " + FileTypeDetector.Describe(result.OriginalFileName) +
+                ". After closing the external app, select this session and choose Update original package or Discard changes.";
+
             AddHistory("Open", result.OriginalFileName, result.Length, "Opened");
             DecryptPassword.Clear();
             RefreshDashboard();
-            SetStatus("Temporary working copy opened.");
+            SetStatus("Temporary working copy opened with its default application.");
         }
-        catch (Exception ex)
+        catch
         {
             TemporaryFileCleaner.TryDeleteDirectory(workingDirectory);
-            ShowMessage(ex.Message, "Unable to open package");
-            SetStatus("Open failed.");
+            throw;
         }
         finally
         {
@@ -803,6 +913,62 @@ public partial class MainWindow : Window
         }
     }
 
+    private async Task VerifyEncryptedPackageMatchesSourceAsync(
+        string sourcePath,
+        string packagePath,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        var verificationDirectory = Path.Combine(
+            _temporaryRoot,
+            "verification-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(verificationDirectory);
+
+        try
+        {
+            var restored = await _decryptor.DecryptAsync(
+                packagePath,
+                verificationDirectory,
+                password,
+                cancellationToken: cancellationToken);
+
+            var sourceInfo = new FileInfo(sourcePath);
+            if (restored.EntryType != "File" || restored.Length != sourceInfo.Length)
+                throw new InvalidDataException("The encrypted copy did not pass the file-length check.");
+
+            await using var source = new FileStream(
+                sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var restoredStream = new FileStream(
+                restored.OutputPath, FileMode.Open, FileAccess.Read, FileShare.Read,
+                1024 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+
+            var sourceHash = await SHA256.HashDataAsync(source, cancellationToken);
+            var restoredHash = await SHA256.HashDataAsync(restoredStream, cancellationToken);
+            if (!CryptographicOperations.FixedTimeEquals(sourceHash, restoredHash))
+                throw new InvalidDataException("The encrypted copy does not match the original file.");
+        }
+        finally
+        {
+            TemporaryFileCleaner.TryDeleteDirectory(verificationDirectory);
+        }
+    }
+
+    private void RegisterPackageAssociation_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            KeeperPackageAssociation.RegisterForCurrentUser();
+            ShowMessage(
+                "Windows is now configured to open .keeper packages with KEEPER. Double-click an encrypted .keeper file to enter its password.",
+                "File association saved");
+        }
+        catch (Exception ex)
+        {
+            ShowMessage("Could not register the .keeper file type. " + ex.Message, "Windows integration");
+        }
+    }
+
     private static void TryDeleteFile(string path)
     {
         try
@@ -990,6 +1156,16 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (_sessions.Count > 0)
+        {
+            e.Cancel = true;
+            NavigateTo(2);
+            ShowMessage(
+                "There are decrypted working files open. Close the external application, then select each session and choose Update original package or Discard changes before closing KEEPER.",
+                "Finish open file sessions");
+            return;
+        }
+
         _dataStore.SaveSettings(_settings);
         _dataStore.SaveHistory(_history);
         TemporaryFileCleaner.CleanRoot(_temporaryRoot);

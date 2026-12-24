@@ -2,13 +2,13 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="KEEPER — Access Required"
-        Width="420" Height="286"
+        Width="430" Height="278"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         Background="{DynamicResource PanelBackground}"
         Foreground="{DynamicResource TextPrimary}"
-        FontFamily="Consolas"
+        FontFamily="Segoe UI"
         FontSize="13">
     <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Padding="24">
         <Grid>
