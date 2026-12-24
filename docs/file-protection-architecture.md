@@ -152,8 +152,15 @@ sequenceDiagram
     User->>Explorer: Double-click protected item
     Explorer->>FM: Create/open request
     FM->>Driver: Pre-create callback
-    Driver->>Catalog: Policy lookup via service cache / broker
-    Catalog-->>Driver: Protected policy found
+    Driver->>Driver: Check kernel policy cache
+    alt Policy cache miss or stale entry
+        Driver->>Service: Resolve policy (normalized name + request ID)
+        Service->>Catalog: Lookup policy and object mapping
+        Catalog-->>Service: Policy result
+        Service-->>Driver: Protected policy / not protected
+    else Cached policy entry
+        Driver->>Driver: Use validated cached policy
+    end
     Driver->>Driver: Check an existing scoped grant
     alt Valid grant already matches this open
         Driver->>FM: Continue open
