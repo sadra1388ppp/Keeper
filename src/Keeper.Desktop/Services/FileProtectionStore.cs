@@ -1,12 +1,16 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Keeper.Desktop.Models;
+using Microsoft.Win32;
 
 namespace Keeper.Desktop.Services;
 
 /// <summary>
-/// Stores password verifiers and original shell handlers for Explorer double-click gating.
-/// It never reads, rewrites, encrypts, renames, or deletes the protected file.
+/// Stores password verifiers without changing file contents. When requested,
+/// it can append .keeper to the file name and keep a hidden same-volume hard-link
+/// with the original extension so the original application can still open/save it.
 /// </summary>
 public sealed class FileProtectionStore
 {
@@ -43,7 +47,9 @@ public sealed class FileProtectionStore
         lock (_sync)
         {
             return Load().Records.FirstOrDefault(item =>
-                string.Equals(item.FilePath, normalizedPath, StringComparison.OrdinalIgnoreCase));
+                PathEquals(item.FilePath, normalizedPath) ||
+                PathEquals(item.OriginalFilePath, normalizedPath) ||
+                PathEquals(item.OpenFilePath, normalizedPath));
         }
     }
 
@@ -64,70 +70,130 @@ public sealed class FileProtectionStore
             }
 
             return database.Records
-                .Where(item => string.Equals(item.Extension, extension, StringComparison.OrdinalIgnoreCase))
+                .Where(item => string.Equals(item.OriginalExtension, extension, StringComparison.OrdinalIgnoreCase) ||
+                               string.Equals(item.Extension, extension, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(item => item.CreatedAtUtc)
                 .Select(item => item.DefaultApplicationPath)
                 .FirstOrDefault(path => !string.IsNullOrWhiteSpace(path));
         }
     }
 
-    public void Protect(string filePath, string password, string defaultApplicationPath)
+    public ProtectedFileRecord Protect(
+        string filePath,
+        string password,
+        string defaultApplicationPath,
+        bool keepOriginalExtension = true)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new ArgumentException("Enter a password.", nameof(password));
         if (string.IsNullOrWhiteSpace(defaultApplicationPath) || !File.Exists(defaultApplicationPath))
             throw new ArgumentException("The current default application could not be located.", nameof(defaultApplicationPath));
 
-        var normalizedPath = NormalizePath(filePath);
-        var fileInfo = new FileInfo(normalizedPath);
+        var originalPath = NormalizePath(filePath);
+        var fileInfo = new FileInfo(originalPath);
         if (!fileInfo.Exists)
-            throw new FileNotFoundException("The selected file no longer exists.", normalizedPath);
+            throw new FileNotFoundException("The selected file no longer exists.", originalPath);
 
-        var extension = fileInfo.Extension.ToLowerInvariant();
-        if (string.IsNullOrWhiteSpace(extension))
-            throw new InvalidOperationException("Files without an extension are not supported by the Explorer double-click gate.");
+        var originalExtension = fileInfo.Extension.ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(originalExtension))
+            throw new InvalidOperationException("Files without an extension are not supported.");
+
+        var actualPath = keepOriginalExtension ? originalPath : originalPath + ".keeper";
+        var openPath = originalPath;
+        string? aliasDirectory = null;
+        var movedOriginal = false;
+        var createdAlias = false;
+
+        if (!keepOriginalExtension && File.Exists(actualPath))
+            throw new IOException("A file with the .keeper extension already exists beside the selected file.");
 
         lock (_sync)
         {
             var database = Load();
             if (database.Records.Any(item =>
-                    string.Equals(item.FilePath, normalizedPath, StringComparison.OrdinalIgnoreCase)))
+                    PathEquals(item.FilePath, originalPath) ||
+                    PathEquals(item.OriginalFilePath, originalPath) ||
+                    PathEquals(item.OpenFilePath, originalPath)))
             {
                 throw new InvalidOperationException("This file is already registered with KEEPER.");
             }
 
             var normalizedApplicationPath = Path.GetFullPath(defaultApplicationPath);
-            if (database.DefaultApplications.TryGetValue(extension, out var previousApplication) &&
+            if (database.DefaultApplications.TryGetValue(originalExtension, out var previousApplication) &&
                 !string.IsNullOrWhiteSpace(previousApplication))
             {
                 normalizedApplicationPath = previousApplication;
             }
             else
             {
-                database.DefaultApplications[extension] = normalizedApplicationPath;
+                database.DefaultApplications[originalExtension] = normalizedApplicationPath;
             }
 
-            var salt = RandomNumberGenerator.GetBytes(SaltSize);
-            var hash = Rfc2898DeriveBytes.Pbkdf2(
-                password,
-                salt,
-                Iterations,
-                HashAlgorithmName.SHA256,
-                HashSize);
-
-            database.Records.Add(new ProtectedFileRecord
+            try
             {
-                FilePath = normalizedPath,
-                FileName = fileInfo.Name,
-                Extension = extension,
-                SaltBase64 = Convert.ToBase64String(salt),
-                PasswordHashBase64 = Convert.ToBase64String(hash),
-                Iterations = Iterations,
-                DefaultApplicationPath = normalizedApplicationPath,
-                CreatedAtUtc = DateTime.UtcNow
-            });
+                if (!keepOriginalExtension)
+                {
+                    // This is a same-directory rename, not a content conversion or encryption.
+                    File.Move(originalPath, actualPath);
+                    movedOriginal = true;
 
-            Save(database);
+                    if (!OperatingSystem.IsWindows())
+                        throw new PlatformNotSupportedException("The .keeper extension option requires Windows NTFS hard links.");
+
+                    aliasDirectory = Path.Combine(
+                        Path.GetDirectoryName(originalPath)!,
+                        ".keeper-open-" + Guid.NewGuid().ToString("N"));
+                    Directory.CreateDirectory(aliasDirectory);
+                    File.SetAttributes(aliasDirectory, File.GetAttributes(aliasDirectory) | FileAttributes.Hidden);
+
+                    openPath = Path.Combine(aliasDirectory, Path.GetFileName(originalPath));
+                    if (!CreateHardLink(openPath, actualPath, IntPtr.Zero))
+                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not create the hidden original-extension file link.");
+
+                    createdAlias = true;
+                }
+
+                var salt = RandomNumberGenerator.GetBytes(SaltSize);
+                var hash = Rfc2898DeriveBytes.Pbkdf2(
+                    password,
+                    salt,
+                    Iterations,
+                    HashAlgorithmName.SHA256,
+                    HashSize);
+
+                var record = new ProtectedFileRecord
+                {
+                    FilePath = actualPath,
+                    FileName = Path.GetFileName(actualPath),
+                    Extension = Path.GetExtension(actualPath).ToLowerInvariant(),
+                    OriginalFilePath = originalPath,
+                    OpenFilePath = openPath,
+                    OriginalExtension = originalExtension,
+                    KeepOriginalExtension = keepOriginalExtension,
+                    SaltBase64 = Convert.ToBase64String(salt),
+                    PasswordHashBase64 = Convert.ToBase64String(hash),
+                    Iterations = Iterations,
+                    DefaultApplicationPath = normalizedApplicationPath,
+                    CreatedAtUtc = DateTime.UtcNow
+                };
+
+                database.Records.Add(record);
+                Save(database);
+                return record;
+            }
+            catch
+            {
+                if (createdAlias && File.Exists(openPath))
+                    File.Delete(openPath);
+
+                if (aliasDirectory is not null && Directory.Exists(aliasDirectory))
+                    Directory.Delete(aliasDirectory, recursive: true);
+
+                if (movedOriginal && File.Exists(actualPath) && !File.Exists(originalPath))
+                    File.Move(actualPath, originalPath);
+
+                throw;
+            }
         }
     }
 
@@ -159,16 +225,50 @@ public sealed class FileProtectionStore
         lock (_sync)
         {
             var database = Load();
-            var removed = database.Records.RemoveAll(item =>
-                string.Equals(item.FilePath, normalizedPath, StringComparison.OrdinalIgnoreCase)) > 0;
+            var record = database.Records.FirstOrDefault(item =>
+                PathEquals(item.FilePath, normalizedPath) ||
+                PathEquals(item.OriginalFilePath, normalizedPath) ||
+                PathEquals(item.OpenFilePath, normalizedPath));
 
-            if (removed)
-                Save(database);
+            if (record is null)
+                return false;
 
-            // Keep the extension-to-original-app mapping. KEEPER may still be
-            // the Windows default opener for that extension after the last file
-            // password is removed, and must be able to forward ordinary files.
-            return removed;
+            if (!record.KeepOriginalExtension &&
+                !string.IsNullOrWhiteSpace(record.OriginalFilePath) &&
+                !PathEquals(record.FilePath, record.OriginalFilePath))
+            {
+                if (File.Exists(record.OriginalFilePath))
+                    throw new IOException("The original file name is already in use. Move that file before removing this protection.");
+
+                // Restore the visible original path first. If the hidden app link is
+                // still held open by Word/Excel, its cleanup can be deferred safely.
+                File.Move(record.FilePath, record.OriginalFilePath);
+
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(record.OpenFilePath) && File.Exists(record.OpenFilePath))
+                        File.Delete(record.OpenFilePath);
+
+                    var aliasDirectory = string.IsNullOrWhiteSpace(record.OpenFilePath)
+                        ? null
+                        : Path.GetDirectoryName(record.OpenFilePath);
+                    if (!string.IsNullOrWhiteSpace(aliasDirectory) && Directory.Exists(aliasDirectory))
+                        Directory.Delete(aliasDirectory, recursive: true);
+                }
+                catch (IOException)
+                {
+                    // The original path is restored and the policy will be removed.
+                    // A leftover hidden hard link is harmless and can be cleaned later.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Same best-effort cleanup behavior for a locked alias directory.
+                }
+            }
+
+            database.Records.Remove(record);
+            Save(database);
+            return true;
         }
     }
 
@@ -198,6 +298,12 @@ public sealed class FileProtectionStore
         File.Move(temporaryPath, _databasePath, overwrite: true);
     }
 
+    private static bool PathEquals(string? left, string right)
+    {
+        return !string.IsNullOrWhiteSpace(left) &&
+               string.Equals(Path.GetFullPath(left), right, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string NormalizePath(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -205,6 +311,10 @@ public sealed class FileProtectionStore
 
         return Path.GetFullPath(path);
     }
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateHardLinkW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
 
     private sealed class ProtectionDatabase
     {

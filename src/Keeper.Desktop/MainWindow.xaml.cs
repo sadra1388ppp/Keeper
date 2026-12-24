@@ -170,14 +170,16 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var extension = Path.GetExtension(filePath);
-            var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(extension);
+            var originalExtension = Path.GetExtension(filePath);
+            var keepOriginalExtension = KeepOriginalExtensionCheckBox.IsChecked == true;
+            var handlerExtension = keepOriginalExtension ? originalExtension : ".keeper";
 
-            // This Windows shell lookup used to run outside the click handler's
-            // exception boundary. If the native entry point was unavailable,
-            // WPF could terminate without showing an error to the user.
+            var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(originalExtension);
+
+            // This Windows shell lookup must stay inside the exception boundary:
+            // a native association failure must not terminate the WPF process.
             if (string.IsNullOrWhiteSpace(defaultApplication))
-                defaultApplication = WindowsFileAssociation.GetDefaultApplication(extension);
+                defaultApplication = WindowsFileAssociation.GetDefaultApplication(originalExtension);
 
             if (string.IsNullOrWhiteSpace(defaultApplication) || !File.Exists(defaultApplication))
             {
@@ -190,39 +192,63 @@ public partial class MainWindow : Window
             if (WindowsFileAssociation.IsCurrentExecutable(defaultApplication))
             {
                 ShowMessage(
-                    "Windows currently routes this extension to KEEPER, but no original application was saved for it. Temporarily set Word, Excel, your PDF reader, or the correct app as the Windows default for this extension, then register the first protected file. After that, you can choose KEEPER as the default opener.",
+                    "Windows currently routes this extension to KEEPER, but no original application was saved for it. Temporarily set Word, Excel, your PDF reader, or the correct app as the Windows default for this extension, then try again.",
                     "Original application is not known");
                 return;
             }
 
-            WindowsFileAssociation.RegisterOpenWith(extension);
-            _protectionStore.Protect(filePath, password, defaultApplication);
+            WindowsFileAssociation.RegisterOpenWith(handlerExtension);
+            var record = _protectionStore.Protect(
+                filePath,
+                password,
+                defaultApplication,
+                keepOriginalExtension);
 
-            AddHistory("Lock file", Path.GetFileName(filePath), "Registered");
+            AddHistory("Lock file", record.FileName, "Registered");
             ReloadProtectedFiles();
 
+            SelectedFilePath.Text = record.FilePath;
             ProtectPassword.Clear();
             ConfirmProtectPassword.Clear();
             PasswordStrengthText.Text = "Password strength: not set";
 
-            ProtectResultText.Text =
-                "Password registered. The original file was not modified. Set KEEPER as the default opener for " +
-                extension + " in Windows to show the small password window on double-click.";
+            ProtectResultText.Text = keepOriginalExtension
+                ? "Password registered. The original name, extension, and contents were preserved."
+                : "Password registered. The file now uses the .keeper extension. Its contents were not converted or encrypted; KEEPER created a hidden original-extension hard link for the normal application.";
 
             SetStatus("File password registered.");
 
-            MessageBox.Show(
+            var extensionInstruction = handlerExtension;
+            var formatNote = keepOriginalExtension
+                ? "The original extension was kept."
+                : "The filename now ends in .keeper; the file contents are unchanged. A hidden same-volume hard link keeps the original extension available to Word, Excel, or the associated app.";
+
+            var setupResult = MessageBox.Show(
                 this,
-                "The password record was saved and KEEPER was added to Windows' Open with list.\n\n" +
-                "To trigger the small password window on double-click, right-click a file with this extension, " +
-                "choose Open with, select KEEPER, and choose Always. Windows applies that choice to the whole " +
-                "file extension, not just this one file. Unprotected files of the same type are forwarded to " +
-                "their saved default application.\n\n" +
-                "Important: opening the protected path from inside another application can bypass this Explorer " +
-                "gate. This is not system-wide file access enforcement.",
-                "File registered with KEEPER",
-                MessageBoxButton.OK,
+                "The password record was saved. " + formatNote + "\n\n" +
+                "IMPORTANT: for the password box to appear on EVERY double-click, Windows must use KEEPER as the default app for " +
+                extensionInstruction + ". Windows requires you to approve that change in Settings; KEEPER cannot silently force it.\n\n" +
+                "Open Windows Default Apps settings now?",
+                "Complete Windows integration",
+                MessageBoxButton.YesNo,
                 MessageBoxImage.Information);
+
+            if (setupResult == MessageBoxResult.Yes)
+            {
+                try
+                {
+                    WindowsFileAssociation.OpenDefaultAppsSettings();
+                }
+                catch (Exception settingsException)
+                {
+                    var settingsLog = KeeperDiagnostics.LogException(settingsException, "OpenDefaultAppsSettings after protection");
+                    ShowMessage(
+                        "The file password was saved, but Windows Settings could not be opened. Open Settings > Apps > Default apps and choose KEEPER for " +
+                        handlerExtension + "." +
+                        (string.IsNullOrWhiteSpace(settingsLog) ? string.Empty : Environment.NewLine + Environment.NewLine + "Log: " + settingsLog),
+                        "Password saved; finish Windows setup");
+                }
+            }
         }
         catch (Exception exception)
         {
@@ -252,9 +278,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        var prompt = selected.KeepOriginalExtension
+            ? "Remove the KEEPER password record for " + selected.FileName + "? The original file will not be changed."
+            : "Remove the KEEPER password and restore the original file name " + Path.GetFileName(selected.OriginalFilePath) + "? The file contents will not be changed.";
+
         if (MessageBox.Show(
                 this,
-                "Remove the KEEPER password record for " + selected.FileName + "? The original file will not be changed.",
+                prompt,
                 "Remove file password",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question) != MessageBoxResult.Yes)
@@ -262,12 +292,23 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_protectionStore.Remove(selected.FilePath))
+        try
         {
-            AddHistory("Unlock file", selected.FileName, "Removed");
-            ReloadProtectedFiles();
-            SetStatus("File password record removed.");
-            ProtectResultText.Text = "The KEEPER password record was removed. The original file was left unchanged.";
+            if (_protectionStore.Remove(selected.FilePath))
+            {
+                AddHistory("Unlock file", selected.FileName, "Removed");
+                ReloadProtectedFiles();
+                SetStatus("File password record removed.");
+                ProtectResultText.Text = "The KEEPER password record was removed. The original contents were left unchanged.";
+            }
+        }
+        catch (Exception exception)
+        {
+            var logPath = KeeperDiagnostics.LogException(exception, "RemoveProtection_Click");
+            var logDetails = string.IsNullOrWhiteSpace(logPath)
+                ? string.Empty
+                : Environment.NewLine + Environment.NewLine + "Diagnostic log: " + logPath;
+            ShowMessage("The password record could not be removed. " + exception.Message + logDetails);
         }
     }
 
@@ -278,6 +319,20 @@ public partial class MainWindow : Window
             _protectedFiles.Add(record);
 
         RefreshDashboard();
+    }
+
+    private void OpenDefaultAppsSettings_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            WindowsFileAssociation.OpenDefaultAppsSettings();
+        }
+        catch (Exception exception)
+        {
+            var logPath = KeeperDiagnostics.LogException(exception, "OpenDefaultAppsSettings_Click");
+            ShowMessage("Could not open Windows Default Apps settings. " + exception.Message +
+                        (string.IsNullOrWhiteSpace(logPath) ? string.Empty : Environment.NewLine + logPath));
+        }
     }
 
     private void ToggleTheme_Click(object sender, RoutedEventArgs e)

@@ -64,6 +64,53 @@ public sealed class FileProtectionStoreTests : IDisposable
         Assert.Equal(_fakeApplicationPath, store.GetDefaultApplicationForExtension(".pdf"));
     }
 
+    [Fact]
+    public void ProtectedRecord_RemainsAvailableFromANewStoreInstance()
+    {
+        var filePath = Path.Combine(_root, "reopen-me.docx");
+        var policyPath = Path.Combine(_root, "persistent-policy");
+        File.WriteAllText(filePath, "persistent original content");
+
+        var firstStore = new FileProtectionStore(policyPath);
+        firstStore.Protect(filePath, "Persistent password!23", _fakeApplicationPath);
+
+        var reopenedStore = new FileProtectionStore(policyPath);
+        var reopenedRecord = reopenedStore.Find(filePath);
+
+        Assert.NotNull(reopenedRecord);
+        Assert.True(reopenedStore.Verify(reopenedRecord!, "Persistent password!23"));
+        Assert.False(reopenedStore.Verify(reopenedRecord!, "wrong password"));
+        Assert.Equal("persistent original content", File.ReadAllText(filePath));
+    }
+
+    [Fact]
+    public void Protect_WithKeeperExtension_RenamesWithoutChangingContentsAndRestoresOnRemove()
+    {
+        var originalPath = Path.Combine(_root, "renamed.docx");
+        var originalBytes = new byte[] { 10, 20, 30, 40, 50, 60, 70 };
+        File.WriteAllBytes(originalPath, originalBytes);
+
+        var store = new FileProtectionStore(Path.Combine(_root, "keeper-extension-policy"));
+        var record = store.Protect(originalPath, "Keeper extension password!23", _fakeApplicationPath, keepOriginalExtension: false);
+
+        Assert.True(record.FilePath.EndsWith(".docx.keeper", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(".keeper", record.Extension);
+        Assert.Equal(".docx", record.OriginalExtension);
+        Assert.False(File.Exists(originalPath));
+        Assert.True(File.Exists(record.FilePath));
+        Assert.True(File.Exists(record.OpenFilePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(record.FilePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(record.OpenFilePath));
+        Assert.NotNull(store.Find(record.OpenFilePath));
+        Assert.True(store.Verify(record, "Keeper extension password!23"));
+
+        Assert.True(store.Remove(record.FilePath));
+        Assert.True(File.Exists(originalPath));
+        Assert.False(File.Exists(record.FilePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(originalPath));
+        Assert.False(Directory.Exists(Path.GetDirectoryName(record.OpenFilePath)));
+    }
+
     public void Dispose()
     {
         try

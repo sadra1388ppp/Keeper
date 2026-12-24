@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -72,7 +73,54 @@ public static class WindowsFileAssociation
             supportedTypes.SetValue(extension, string.Empty, RegistryValueKind.String);
         }
 
+        // Register KEEPER with the Windows Default Apps platform. This makes it
+        // discoverable in Settings; Windows still requires the user to approve
+        // the default-app choice interactively.
+        using (var capabilities = Registry.CurrentUser.CreateSubKey(
+                   @"Software\KEEPER\Capabilities",
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not register KEEPER capabilities."))
+        {
+            capabilities.SetValue("ApplicationName", "KEEPER", RegistryValueKind.String);
+            capabilities.SetValue("ApplicationDescription", "Password prompt for protected files", RegistryValueKind.String);
+        }
+
+        using (var fileAssociations = Registry.CurrentUser.CreateSubKey(
+                   @"Software\KEEPER\Capabilities\FileAssociations",
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not register KEEPER file associations."))
+        {
+            fileAssociations.SetValue(extension, ProgramId, RegistryValueKind.String);
+        }
+
+        using (var registeredApplications = Registry.CurrentUser.CreateSubKey(
+                   @"Software\RegisteredApplications",
+                   writable: true)
+               ?? throw new InvalidOperationException("Could not register KEEPER with Windows Settings."))
+        {
+            registeredApplications.SetValue("KEEPER", @"Software\KEEPER\Capabilities", RegistryValueKind.String);
+        }
+
         SHChangeNotify(AssociationChanged, 0, IntPtr.Zero, IntPtr.Zero);
+    }
+
+    public static bool IsKeeperDefault(string extension)
+    {
+        var currentApplication = GetDefaultApplication(extension);
+        return !string.IsNullOrWhiteSpace(currentApplication) &&
+               IsCurrentExecutable(currentApplication);
+    }
+
+    public static void OpenDefaultAppsSettings()
+    {
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Windows Default Apps settings are available only on Windows.");
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "ms-settings:defaultapps",
+            UseShellExecute = true
+        });
     }
 
     public static bool IsCurrentExecutable(string path)

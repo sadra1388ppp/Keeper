@@ -41,7 +41,29 @@ public partial class AccessPromptWindow : Window
             return;
         }
 
+        var fileExtension = Path.GetExtension(_filePath);
+        if (!WindowsFileAssociation.IsKeeperDefault(fileExtension))
+        {
+            AssociationNotice.Text =
+                "NOTICE // Windows has not made KEEPER the default opener for " + fileExtension +
+                ". This one-time Open with launch may not prompt on the next double-click. Set KEEPER as default below.";
+            AssociationNotice.Visibility = Visibility.Visible;
+            AssociationSettingsButton.Visibility = Visibility.Visible;
+        }
+
         FilePasswordBox.Focus();
+    }
+
+    private void OpenDefaultAppsSettings_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            WindowsFileAssociation.OpenDefaultAppsSettings();
+        }
+        catch (Exception exception)
+        {
+            ErrorText.Text = "SETTINGS FAILED // " + exception.Message;
+        }
     }
 
     private void Unlock_Click(object sender, RoutedEventArgs e)
@@ -72,7 +94,14 @@ public partial class AccessPromptWindow : Window
 
         try
         {
-            DefaultApplicationLauncher.Open(_record.DefaultApplicationPath, _filePath);
+            var applicationFilePath = string.IsNullOrWhiteSpace(_record.OpenFilePath)
+                ? _filePath
+                : _record.OpenFilePath;
+
+            if (!File.Exists(applicationFilePath))
+                throw new FileNotFoundException("The original-extension file link is missing.", applicationFilePath);
+
+            DefaultApplicationLauncher.Open(_record.DefaultApplicationPath, applicationFilePath);
             SaveAccessEvent("Access granted", "Completed");
             Close();
         }

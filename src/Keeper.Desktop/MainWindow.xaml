@@ -253,7 +253,7 @@
                                                Foreground="{DynamicResource TextPrimary}"
                                                FontSize="23" FontWeight="Bold"
                                                Margin="0,10,0,5"/>
-                                    <TextBlock Text="Choose a file and assign its access password. KEEPER stores only password-verification data; the original file contents and format are not changed."
+                                    <TextBlock Text="Choose a file and assign its access password. KEEPER never encrypts or converts the file contents. You can optionally append the .keeper extension to its filename."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="12" TextWrapping="Wrap" Margin="0,0,0,18"/>
 
@@ -273,6 +273,21 @@
                                                 Click="BrowseProtectFile_Click"
                                                 Height="43" Padding="13,8" Margin="8,0,0,0"/>
                                     </Grid>
+
+                                    <CheckBox x:Name="KeepOriginalExtensionCheckBox"
+                                              IsChecked="True"
+                                              Foreground="{DynamicResource TextPrimary}"
+                                              Margin="0,0,0,14"
+                                              VerticalContentAlignment="Center">
+                                        <StackPanel>
+                                            <TextBlock Text="Keep original file extension"
+                                                       Foreground="{DynamicResource TextPrimary}"
+                                                       FontWeight="SemiBold" FontSize="11"/>
+                                            <TextBlock Text="Recommended. Uncheck to append .keeper to the filename; this renames only the extension and does not convert or encrypt the contents."
+                                                       Foreground="{DynamicResource TextMuted}"
+                                                       FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                        </StackPanel>
+                                    </CheckBox>
 
                                     <TextBlock Text="PASSWORD" Foreground="{DynamicResource TextPrimary}"
                                                FontWeight="SemiBold" FontSize="11"/>
@@ -294,7 +309,7 @@
                                             MinHeight="46" Margin="0,18,0,0"
                                             FontWeight="Bold" FontSize="12"/>
                                     <TextBlock x:Name="ProtectResultText"
-                                               Text="The file itself will not be renamed, replaced, deleted, or encrypted."
+                                               Text="File contents are never encrypted or converted. The extension option controls whether the filename is renamed."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
                                 </StackPanel>
@@ -327,6 +342,11 @@
                                             Click="RemoveProtection_Click"
                                             Style="{StaticResource SecondaryButton}"
                                             HorizontalAlignment="Stretch" Margin="0,12,0,0"
+                                            MinHeight="42"/>
+                                    <Button Content="Windows default-app settings"
+                                            Click="OpenDefaultAppsSettings_Click"
+                                            Style="{StaticResource SecondaryButton}"
+                                            HorizontalAlignment="Stretch" Margin="0,8,0,0"
                                             MinHeight="42"/>
                                     <Border Background="{DynamicResource InputBackground}"
                                             BorderBrush="{DynamicResource LineBrush}"
