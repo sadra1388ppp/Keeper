@@ -117,7 +117,7 @@ public partial class MainWindow : Window
             0 => ("Dashboard", "A simple place to protect and access your files."),
             1 => ("Protect files", "Create password-protected .keeper files."),
             2 => ("Decrypt files", "Restore files or open them with another application."),
-            3 => ("File protection", "Manage Windows-level protection for files and folders."),
+            3 => ("Advanced protection", "Transparent in-place file locking is not included in this release."),
             4 => ("Activity", "A private, local record of recent operations."),
             _ => ("Settings", "Adjust Keeper for this computer.")
         };

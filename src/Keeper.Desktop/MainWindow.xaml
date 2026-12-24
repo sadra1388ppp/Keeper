@@ -62,7 +62,7 @@
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="▣" FontSize="17" Width="30" VerticalAlignment="Center"/>
-                            <TextBlock Text="File protection" VerticalAlignment="Center"/>
+                            <TextBlock Text="Advanced protection" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="4"
@@ -559,13 +559,13 @@
                         <StackPanel Margin="0,4,0,16">
                             <Border Style="{StaticResource CardSurface}" Padding="22">
                                 <StackPanel>
-                                    <TextBlock Text="WINDOWS FILE PROTECTION"
+                                    <TextBlock Text="ADVANCED FILE PROTECTION"
                                                Foreground="{DynamicResource AccentBrush}"
                                                FontSize="10" FontWeight="Bold"/>
-                                    <TextBlock Text="Protection engine is not installed"
+                                    <TextBlock Text="Transparent file locking is not included in this release"
                                                FontSize="20" FontWeight="SemiBold"
                                                Margin="0,12,0,6"/>
-                                    <TextBlock Text="This is the management area for password-protected files and folders. The Windows service and filesystem driver are not part of this build yet."
+                                    <TextBlock Text="This advanced mode would lock the original file path without changing its extension. It requires a separate Windows file-system driver and is not included in this release."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="12" TextWrapping="Wrap"
                                                MaxWidth="720"/>
@@ -573,7 +573,7 @@
                                             BorderBrush="{DynamicResource LineBrush}"
                                             BorderThickness="1" CornerRadius="8"
                                             Padding="12" Margin="0,18,0,0">
-                                        <TextBlock Text="No files are protected by this preview. Your files have not been changed."
+                                        <TextBlock Text="To protect a file now, use Protect files. Double-click the resulting .keeper package to enter its password and open it with the original default application."
                                                    Foreground="{DynamicResource TextPrimary}"
                                                    FontSize="12" TextWrapping="Wrap"/>
                                     </Border>
