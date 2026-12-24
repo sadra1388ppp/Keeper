@@ -199,10 +199,10 @@ public static class WindowsFileAssociation
             if (string.IsNullOrWhiteSpace(assemblyPath) || !File.Exists(assemblyPath))
                 throw new InvalidOperationException("Could not locate the running KEEPER application assembly.");
 
-            return $"\"{Path.GetFullPath(processPath)}\" --open-file \"%1\"";
+            return $"\"{processPath}\" \"{Path.GetFullPath(assemblyPath)}\" --open-file \"%1\"";
         }
 
-        return $"\\"{Path.GetFullPath(processPath)}\\" --open-file \\"%1\\"";
+        return $"\"{Path.GetFullPath(processPath)}\" --open-file \"%1\"";
     }
 
     private static string GetCurrentExecutablePath()
