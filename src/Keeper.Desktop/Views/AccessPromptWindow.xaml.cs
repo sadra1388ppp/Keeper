@@ -88,10 +88,9 @@ public partial class AccessPromptWindow : Window
             SaveAccessEvent("Access granted", "Completed");
             Close();
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            ShowError("The password is correct, but the original application could not open the file. " +
-                      exception.Message);
+            ShowError("The password is correct, but the original application could not open the file. Check that the application is installed and try again.");
         }
     }
 
@@ -106,9 +105,9 @@ public partial class AccessPromptWindow : Window
             Close();
             return true;
         }
-        catch (Exception exception)
+        catch (Exception)
         {
-            ShowError("The original application could not be started. " + exception.Message);
+            ShowError("The original application could not be started. Check that it is still installed.");
             return false;
         }
     }
