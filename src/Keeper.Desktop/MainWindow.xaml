@@ -135,7 +135,7 @@
                                                    FontSize="34" FontWeight="Bold"
                                                    LineHeight="42"
                                                    Foreground="{DynamicResource TextPrimary}"/>
-                                        <TextBlock Text="The goal is simple: protect the original file with a password, keep its name and format, and open it in its usual application after access is approved."
+                                        <TextBlock Text="The goal is simple: protected files use the .KEEPER extension, and removing the password restores the original filename and extension."
                                                    Foreground="{DynamicResource TextMuted}"
                                                    FontSize="13" TextWrapping="Wrap"
                                                    Margin="0,15,0,0" MaxWidth="485"/>
@@ -225,7 +225,7 @@
                                                    FontSize="10" FontWeight="Bold" Margin="0,0,0,12"/>
                                         <TextBlock Text="Original files only" Foreground="{DynamicResource TextPrimary}"
                                                    FontSize="14" FontWeight="SemiBold"/>
-                                        <TextBlock Text="Word, Excel, PDF, images and other file types should retain their original extension and open in their normal applications."
+                                        <TextBlock Text="After the password is verified, KEEPER opens the file through its saved Word, Excel, PDF, or other original application."
                                                    Foreground="{DynamicResource TextMuted}" FontSize="11"
                                                    Margin="0,7,0,0" TextWrapping="Wrap"/>
                                     </StackPanel>
@@ -308,7 +308,7 @@
                                             MinHeight="46" Margin="0,18,0,0"
                                             FontWeight="Bold" FontSize="12"/>
                                     <TextBlock x:Name="ProtectResultText"
-                                               Text="File contents are never encrypted or converted. The extension option controls whether the filename is renamed."
+                                               Text="File contents are never encrypted or converted. KEEPER changes the visible extension to .KEEPER and restores the original name when protection is removed."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="10" TextWrapping="Wrap" Margin="0,12,0,0"/>
                                 </StackPanel>

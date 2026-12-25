@@ -5,7 +5,7 @@
 - Settings and activity history: \`Desktop\KEEPER\`.
 - Password records: \`Desktop\KEEPER\Protection\`.
 - Diagnostic logs: \`Desktop\KEEPER\Logs\`.
-- Hidden hard-link aliases used by the optional \`.KEEPER\` filename mode: \`Desktop\KEEPER\Aliases\`.
+- Hidden hard-link aliases used for protected \`.KEEPER\` files: \`Desktop\KEEPER\Aliases\`.
 - Existing data from the former \`%LOCALAPPDATA%\Keeper\` location is migrated as KEEPER-owned data. This does not grant permission to modify unrelated Windows settings.
 
 ## Explicit user consent for Windows integration
@@ -29,13 +29,13 @@ The per-user registry location is deliberate: Windows documents that \`HKEY_CURR
 5. When Windows launches KEEPER with \`--open-file <path>\`, the app creates only the small \`AccessPromptWindow\`; it does not create the main dashboard.
 6. A correct password opens the original file path through the saved default application. An incorrect password does not launch the file.
 7. Records created by older versions with the original extension preserved remain supported through the in-app **Open selected file** command.
-8. Removing protection deletes the local password record. If the optional \`.KEEPER\` filename extension was used, KEEPER restores the original filename and removes its hidden hard link.
+8. Removing protection deletes the local password record, restores the original filename and extension, and removes its hidden hard link.
 
 ## File and system changes
 
 - File data is never rewritten, encrypted, or converted by the password workflow.
 - In \`.KEEPER\` mode, the original file is renamed by replacing its extension with \`.KEEPER\`; a hidden hard link is created under \`Desktop\KEEPER\Aliases\` so the saved original application can open/save the same underlying data.
-- The extension mode requires the file and Desktop folder to be on the same drive.
+- The .KEEPER workflow requires the protected file and Desktop folder to be on the same drive.
 - No registry write occurs until the user accepts the one-time \`.KEEPER\` association confirmation. No association for common document formats is modified.
 - If the user declines the confirmation, protection is canceled before the original file is renamed and before a password record is saved.
 

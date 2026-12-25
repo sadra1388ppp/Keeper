@@ -21,7 +21,7 @@ The password prompt appears when a protected \`.KEEPER\` file is opened through 
 
 Windows can have a user-selected \`UserChoice\` for an extension. If another application is already selected for \`.KEEPER\`, KEEPER will not overwrite that choice; the user must decide how Windows should open that custom extension.
 
-The optional \`.KEEPER\` mode requires the protected file and the Desktop folder to be on the same drive because KEEPER stores its original-extension hard link under \`Desktop\KEEPER\Aliases\`. For files on another drive, choose **Keep original file extension** and use the in-app open command.
+The `.KEEPER` workflow requires the protected file and Desktop folder to be on the same drive because KEEPER stores its original-extension hard link under `Desktop\KEEPER\Aliases`. Files on another drive must be moved to the Desktop drive before they can use the `.KEEPER` double-click workflow.
 
 True system-wide enforcement while leaving file contents unchanged requires a Windows file-system minifilter driver and a companion service. Those components are not part of this build.
 

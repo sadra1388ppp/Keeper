@@ -17,7 +17,7 @@ public sealed class FileProtectionStoreTests : IDisposable
     }
 
     [Fact]
-    public void Protect_StoresVerifierWithoutChangingOriginalFile()
+    public void Protect_StoresVerifierWithoutChangingFileContents()
     {
         var filePath = Path.Combine(_root, "sample.docx");
         var originalBytes = new byte[] { 0, 1, 2, 3, 10, 20, 30, 255 };
@@ -81,7 +81,9 @@ public sealed class FileProtectionStoreTests : IDisposable
         Assert.NotNull(reopenedRecord);
         Assert.True(reopenedStore.Verify(reopenedRecord!, "Persistent password!23"));
         Assert.False(reopenedStore.Verify(reopenedRecord!, "wrong password"));
-        Assert.Equal("persistent original content", File.ReadAllText(filePath));
+        Assert.False(File.Exists(filePath));
+        Assert.Equal("persistent original content", File.ReadAllText(reopenedRecord!.FilePath));
+        Assert.Equal("persistent original content", File.ReadAllText(reopenedRecord.OpenFilePath));
     }
 
     [Fact]
