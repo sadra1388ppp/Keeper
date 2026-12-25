@@ -16,6 +16,8 @@ public static class WindowsFileAssociation
     private const string KeeperExtensionPath = @"Software\Classes\.KEEPER";
     private const string KeeperProgId = "KEEPER.PasswordProtectedFile.KeeperV3";
     private const string KeeperProgIdPath = @"Software\Classes\KEEPER.PasswordProtectedFile.KeeperV3";
+    private const string LegacyKeeperProgId = "Keeper.EncryptedPackage";
+    private const string LegacyKeeperProgIdPath = @"Software\Classes\Keeper.EncryptedPackage";
     private const string UserChoicePath =
         @"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.KEEPER\UserChoice";
 
@@ -48,6 +50,36 @@ public static class WindowsFileAssociation
     }
 
     /// <summary>
+    /// Read-only detection for the historical KEEPER .KEEPER handler. It requires
+    /// the exact legacy ProgID, KEEPER display name, and a KEEPER.exe open command.
+    /// </summary>
+    public static bool IsLegacyKeeperAssociationRegistered()
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        using var extension = Registry.CurrentUser.OpenSubKey(KeeperExtensionPath, writable: false);
+        return IsLegacyKeeperProgId(extension?.GetValue(null) as string);
+    }
+
+    private static bool IsLegacyKeeperProgId(string? progId)
+    {
+        if (!string.Equals(progId, LegacyKeeperProgId, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        using var legacyProgram = Registry.CurrentUser.OpenSubKey(LegacyKeeperProgIdPath, writable: false);
+        var displayName = legacyProgram?.GetValue(null) as string;
+        using var legacyCommand = Registry.CurrentUser.OpenSubKey(
+            LegacyKeeperProgIdPath + @"\\shell\\open\\command", writable: false);
+        var commandLine = legacyCommand?.GetValue(null) as string;
+
+        return string.Equals(displayName, "KEEPER encrypted package", StringComparison.OrdinalIgnoreCase) &&
+               !string.IsNullOrWhiteSpace(commandLine) &&
+               commandLine.Contains("Keeper.exe", StringComparison.OrdinalIgnoreCase) &&
+               commandLine.Contains("%1", StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// Adds a per-user association for the custom .KEEPER extension only.
     /// Call only after a clear user-consent dialog. Conflicting associations are never overwritten.
     /// </summary>
@@ -72,6 +104,9 @@ public static class WindowsFileAssociation
                     "The .KEEPER extension is already associated with another application. KEEPER did not overwrite it.");
             }
 
+            // The caller reaches this method only after explicit user approval. If
+            // the exact legacy KEEPER ProgID was present, this updates only the
+            // .KEEPER mapping; the old ProgID and its command are left in place.
             extension.SetValue(null, KeeperProgId, RegistryValueKind.String);
         }
 
@@ -166,7 +201,8 @@ public static class WindowsFileAssociation
         using var extension = Registry.CurrentUser.OpenSubKey(KeeperExtensionPath, writable: false);
         var currentUserProgId = extension?.GetValue(null) as string;
         if (!string.IsNullOrWhiteSpace(currentUserProgId) &&
-            !string.Equals(currentUserProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(currentUserProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase) &&
+            !IsLegacyKeeperProgId(currentUserProgId))
         {
             throw new InvalidOperationException(
                 "The .KEEPER extension is already registered by another application. KEEPER left it unchanged.");
