@@ -1,15 +1,9 @@
-using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.Json;
-using System.Text.Json.Nodes;
 
 namespace Keeper.Desktop.Services;
 
-public sealed record TextTransformResult(
-    string Output,
-    bool JwtSignatureChecked = false,
-    bool JwtSignatureValid = false);
+public sealed record TextTransformResult(string Output);
 
 public static class TextTransformService
 {
@@ -24,70 +18,41 @@ public static class TextTransformService
 
     public static IReadOnlyList<string> Formats { get; } =
     [
-        "Base64", "URL", "Hex", "Base32", "Base58", "HTML",
-        "Binary", "ROT13", "JSON Escape", "JWT", "AES-256-GCM"
+        "Base64", "Hex", "Base32", "Base58", "Binary", "AES-256-GCM"
     ];
 
     public static string GetHint(string format) => format switch
     {
         "Base64" => "Plain text to encode, or Base64 to decode.",
-        "URL" => "Plain text to encode, or URL-encoded text to decode.",
         "Hex" => "Plain text to encode, or hexadecimal bytes to decode.",
         "Base32" => "Plain text to encode, or Base32 to decode.",
         "Base58" => "Plain text to encode, or Base58 to decode.",
-        "HTML" => "Text to encode as HTML entities, or HTML entities to decode.",
         "Binary" => "Text to encode, or groups of 8 binary digits to decode.",
-        "ROT13" => "Rotate English letters by 13 places. Applying it again reverses it.",
-        "JSON Escape" => "Text to escape for a JSON string, or an escaped JSON string to decode.",
-        "JWT" => "Create an HS256-signed JWT from a JSON object, or decode and optionally verify a token.",
-        "AES-256-GCM" => "Real authenticated text encryption. Use the same password to decrypt the result.",
+        "AES-256-GCM" => "Authenticated text encryption. Use the same password to decrypt the result.",
         _ => "Enter text to convert."
     };
-
-    public static bool RequiresSecret(string format) =>
-        format is "JWT" or "AES-256-GCM";
-
-    public static string GetSecretLabel(string format) =>
-        format == "AES-256-GCM" ? "ENCRYPTION PASSWORD" : "JWT SECRET";
-
-    public static string GetSecretHint(string format) =>
-        format == "AES-256-GCM"
-            ? "Use a strong password and keep it safe. KEEPER does not store or recover it."
-            : "JWT uses HS256 signing. Leaving this empty decodes without verifying the signature.";
 
     public static string Encode(string input, string format, string secret = "") =>
         format switch
         {
             "Base64" => Convert.ToBase64String(Encoding.UTF8.GetBytes(input)),
-            "URL" => Uri.EscapeDataString(input),
             "Hex" => Convert.ToHexString(Encoding.UTF8.GetBytes(input)),
             "Base32" => EncodeBase32(Encoding.UTF8.GetBytes(input)),
             "Base58" => EncodeBase58(Encoding.UTF8.GetBytes(input)),
-            "HTML" => WebUtility.HtmlEncode(input),
             "Binary" => EncodeBinary(Encoding.UTF8.GetBytes(input)),
-            "ROT13" => Rot13(input),
-            "JSON Escape" => JsonSerializer.Serialize(input)[1..^1],
-            "JWT" => EncodeJwt(input, secret),
             "AES-256-GCM" => EncryptText(input, secret),
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unsupported format.")
         };
 
     public static TextTransformResult Decode(string input, string format, string secret = "")
     {
-        if (format == "JWT")
-            return DecodeJwt(input, secret);
-
         string output = format switch
         {
             "Base64" => Encoding.UTF8.GetString(Convert.FromBase64String(input)),
-            "URL" => Uri.UnescapeDataString(input),
             "Hex" => Encoding.UTF8.GetString(Convert.FromHexString(input)),
             "Base32" => Encoding.UTF8.GetString(DecodeBase32(input)),
             "Base58" => Encoding.UTF8.GetString(DecodeBase58(input)),
-            "HTML" => WebUtility.HtmlDecode(input),
             "Binary" => Encoding.UTF8.GetString(DecodeBinary(input)),
-            "ROT13" => Rot13(input),
-            "JSON Escape" => JsonSerializer.Deserialize<string>("\"" + input + "\"") ?? string.Empty,
             "AES-256-GCM" => DecryptText(input, secret),
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unsupported format.")
         };
@@ -179,22 +144,6 @@ public static class TextTransformService
         }
     }
 
-    private static string Rot13(string input)
-    {
-        char Rotate(char value) => value switch
-        {
-            >= 'a' and <= 'z' => (char)('a' + (value - 'a' + 13) % 26),
-            >= 'A' and <= 'Z' => (char)('A' + (value - 'A' + 13) % 26),
-            _ => value
-        };
-
-        return string.Create(input.Length, input, (characters, value) =>
-        {
-            for (int i = 0; i < value.Length; i++)
-                characters[i] = Rotate(value[i]);
-        });
-    }
-
     private static string EncodeBinary(byte[] bytes) =>
         string.Join(" ", bytes.Select(value => Convert.ToString(value, 2).PadLeft(8, '0')));
 
@@ -210,106 +159,6 @@ public static class TextTransformService
             bytes[i] = Convert.ToByte(normalized.Substring(i * 8, 8), 2);
 
         return bytes;
-    }
-
-    private static string EncodeJwt(string json, string secret)
-    {
-        if (string.IsNullOrWhiteSpace(secret))
-            throw new ArgumentException("A JWT secret is required.", nameof(secret));
-
-        JsonNode? node = JsonNode.Parse(json);
-        if (node is not JsonObject)
-            throw new InvalidOperationException("JWT payload must be a JSON object.");
-
-        const string header = "{\"alg\":\"HS256\",\"typ\":\"JWT\"}";
-        string encodedHeader = Base64UrlEncode(Encoding.UTF8.GetBytes(header));
-        string encodedPayload = Base64UrlEncode(Encoding.UTF8.GetBytes(node.ToJsonString()));
-        string signingInput = $"{encodedHeader}.{encodedPayload}";
-
-        byte[] secretBytes = Encoding.UTF8.GetBytes(secret);
-        byte[] signature;
-        try
-        {
-            signature = HMACSHA256.HashData(secretBytes, Encoding.UTF8.GetBytes(signingInput));
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(secretBytes);
-        }
-
-        return $"{signingInput}.{Base64UrlEncode(signature)}";
-    }
-
-    private static TextTransformResult DecodeJwt(string token, string secret)
-    {
-        string[] parts = token.Split('.');
-        if (parts.Length != 3)
-            throw new FormatException("JWT must contain three sections.");
-
-        string headerJson = Encoding.UTF8.GetString(Base64UrlDecode(parts[0]));
-        string payloadJson = Encoding.UTF8.GetString(Base64UrlDecode(parts[1]));
-        byte[] signature = Base64UrlDecode(parts[2]);
-
-        using JsonDocument header = JsonDocument.Parse(headerJson);
-        if (!header.RootElement.TryGetProperty("alg", out JsonElement algorithm) ||
-            !string.Equals(algorithm.GetString(), "HS256", StringComparison.OrdinalIgnoreCase))
-        {
-            throw new FormatException("Only HS256 JWTs are supported.");
-        }
-
-        bool signatureChecked = !string.IsNullOrEmpty(secret);
-        bool signatureValid = false;
-
-        if (signatureChecked)
-        {
-            string signingInput = $"{parts[0]}.{parts[1]}";
-            byte[] secretBytes = Encoding.UTF8.GetBytes(secret);
-            byte[] expected;
-            try
-            {
-                expected = HMACSHA256.HashData(secretBytes, Encoding.UTF8.GetBytes(signingInput));
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(secretBytes);
-            }
-
-            signatureValid = CryptographicOperations.FixedTimeEquals(expected, signature);
-            CryptographicOperations.ZeroMemory(expected);
-        }
-
-        using JsonDocument payload = JsonDocument.Parse(payloadJson);
-        var output = new JsonObject
-        {
-            ["header"] = JsonNode.Parse(headerJson),
-            ["payload"] = JsonNode.Parse(payloadJson),
-            ["signature"] = parts[2]
-        };
-
-        if (signatureChecked)
-            output["signatureVerified"] = signatureValid;
-
-        return new TextTransformResult(
-            output.ToJsonString(new JsonSerializerOptions { WriteIndented = true }),
-            signatureChecked,
-            signatureValid);
-    }
-
-    private static string Base64UrlEncode(byte[] bytes) =>
-        Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-
-    private static byte[] Base64UrlDecode(string value)
-    {
-        string padded = value.Replace('-', '+').Replace('_', '/');
-        padded += (padded.Length % 4) switch
-        {
-            0 => "",
-            2 => "==",
-            3 => "=",
-            _ => throw new FormatException("Invalid Base64URL value.")
-        };
-
-        return Convert.FromBase64String(padded);
     }
 
     private static string EncodeBase32(byte[] data)
