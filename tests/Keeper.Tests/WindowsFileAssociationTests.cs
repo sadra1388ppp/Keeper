@@ -21,6 +21,15 @@ public sealed class WindowsFileAssociationTests
     }
 
     [Fact]
+    public void IsLegacyKeeperAssociationRegistered_IsReadOnlyAndDoesNotThrow()
+    {
+        var exception = Record.Exception(
+            () => WindowsFileAssociation.IsLegacyKeeperAssociationRegistered());
+
+        Assert.Null(exception);
+    }
+
+    [Fact]
     public void GetDefaultApplication_QueriesKnownWindowsExtensionWithoutThrowing()
     {
         var exception = Record.Exception(
