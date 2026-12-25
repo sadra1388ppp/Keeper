@@ -20,10 +20,18 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
     private bool _protectionRequestInProgress;
+    private readonly FileEncryptionService _fileEncryptionService = new();
+    private CancellationTokenSource? _fileEncryptionCancellation;
+    private bool _fileEncryptionInProgress;
+    private bool _closeAfterFileEncryption;
+    private bool _fileEncryptionIsEncrypt = true;
+    private string _fileEncryptionSourcePath = string.Empty;
+    private string _fileEncryptionOutputDirectory = string.Empty;
 
     public MainWindow()
     {
         InitializeComponent();
+        UpdateFileEncryptionMode();
         UpdateTransformControls();
         UpdateTransformStats();
 
@@ -270,9 +278,9 @@ public partial class MainWindow : Window
 
     private void DashboardProtect_Click(object sender, RoutedEventArgs e) => NavigateTo(1);
 
-    private void DashboardFiles_Click(object sender, RoutedEventArgs e) => NavigateTo(3);
+    private void DashboardFiles_Click(object sender, RoutedEventArgs e) => NavigateTo(4);
 
-    private void DashboardActivity_Click(object sender, RoutedEventArgs e) => NavigateTo(4);
+    private void DashboardActivity_Click(object sender, RoutedEventArgs e) => NavigateTo(5);
 
     private void NavigateTo(int index)
     {
@@ -282,9 +290,10 @@ public partial class MainWindow : Window
         {
             0 => ("Dashboard", "Manage your files and recent activity."),
             1 => ("Protect File", "Set a password for a file."),
-            2 => ("Encrypt & Decrypt", "Use Zyven text tools and AES-256-GCM encryption."),
-            3 => ("Protected Files", "Manage your protected files."),
-            4 => ("Activity", "Review file-access events."),
+            2 => ("Encrypt & Decrypt", "Use text tools and AES-256-GCM text encryption."),
+            3 => ("File Encryption", "Encrypt and decrypt the actual contents of files."),
+            4 => ("Protected Files", "Manage your protected files."),
+            5 => ("Activity", "Review file-access events."),
             _ => ("Settings", "Adjust KEEPER for this computer.")
         };
 
@@ -298,9 +307,10 @@ public partial class MainWindow : Window
         DashboardNav.Style = (Style)FindResource(selectedIndex == 0 ? "NavigationButtonActive" : "NavigationButton");
         ProtectFileNav.Style = (Style)FindResource(selectedIndex == 1 ? "NavigationButtonActive" : "NavigationButton");
         EncryptDecryptNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
-        ProtectedFilesNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
-        ActivityNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
-        SettingsNav.Style = (Style)FindResource(selectedIndex == 5 ? "NavigationButtonActive" : "NavigationButton");
+        FileEncryptionNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
+        ProtectedFilesNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
+        ActivityNav.Style = (Style)FindResource(selectedIndex == 5 ? "NavigationButtonActive" : "NavigationButton");
+        SettingsNav.Style = (Style)FindResource(selectedIndex == 6 ? "NavigationButtonActive" : "NavigationButton");
     }
 
     private string SelectedTransformMethod =>
@@ -534,6 +544,306 @@ public partial class MainWindow : Window
     private void SetTransformStatus(string message)
     {
         SetStatus(message);
+    }
+
+    private void FileEncryptionMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fileEncryptionInProgress || sender is not FrameworkElement element)
+            return;
+
+        _fileEncryptionIsEncrypt = string.Equals(
+            element.Tag?.ToString(), "Encrypt", StringComparison.Ordinal);
+        UpdateFileEncryptionMode();
+    }
+
+    private void UpdateFileEncryptionMode()
+    {
+        if (FileEncryptionEncryptModeButton is null)
+            return;
+
+        Brush selectedBackground = (Brush)FindResource("AccentSoftBrush");
+        Brush selectedBorder = (Brush)FindResource("AccentStrongBrush");
+        Brush normalBackground = (Brush)FindResource("CardBackground");
+        Brush normalBorder = (Brush)FindResource("LineBrush");
+
+        FileEncryptionEncryptModeButton.Background =
+            _fileEncryptionIsEncrypt ? selectedBackground : normalBackground;
+        FileEncryptionEncryptModeButton.BorderBrush =
+            _fileEncryptionIsEncrypt ? selectedBorder : normalBorder;
+        FileEncryptionDecryptModeButton.Background =
+            _fileEncryptionIsEncrypt ? normalBackground : selectedBackground;
+        FileEncryptionDecryptModeButton.BorderBrush =
+            _fileEncryptionIsEncrypt ? normalBorder : selectedBorder;
+
+        FileEncryptionConfirmPasswordPanel.Visibility =
+            _fileEncryptionIsEncrypt ? Visibility.Visible : Visibility.Collapsed;
+        FileEncryptionPasswordLabel.Text =
+            _fileEncryptionIsEncrypt ? "ENCRYPTION PASSWORD" : "DECRYPTION PASSWORD";
+        FileEncryptionStartButton.Content =
+            _fileEncryptionIsEncrypt ? "Encrypt file" : "Decrypt file";
+        FileEncryptionProgressBar.Value = 0;
+        FileEncryptionProgressText.Text = "Ready";
+        FileEncryptionStatusText.Text = _fileEncryptionIsEncrypt
+            ? "The original file will remain unchanged. KEEPER creates a separate .keeperenc file."
+            : "The encrypted source file will remain unchanged. The original filename is restored in the selected folder.";
+        FileEncryptionPasswordBox.Clear();
+        FileEncryptionConfirmPasswordBox.Clear();
+        FileEncryptionPasswordStrengthText.Text = "Password strength: not set";
+    }
+
+    private void FileEncryptionPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (FileEncryptionPasswordStrengthText is not null)
+        {
+            FileEncryptionPasswordStrengthText.Text =
+                PasswordTools.Describe(FileEncryptionPasswordBox.Password);
+        }
+    }
+
+    private void BrowseFileEncryptionSource_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fileEncryptionInProgress)
+            return;
+
+        var dialog = new OpenFileDialog
+        {
+            Title = _fileEncryptionIsEncrypt
+                ? "Choose a file to encrypt"
+                : "Choose a KEEPER encrypted file",
+            Multiselect = false,
+            CheckFileExists = true,
+            Filter = _fileEncryptionIsEncrypt
+                ? "All files (*.*)|*.*"
+                : "KEEPER encrypted files (*.keeperenc)|*.keeperenc|All files (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _fileEncryptionSourcePath = Path.GetFullPath(dialog.FileName);
+        FileEncryptionSourcePathText.Text = _fileEncryptionSourcePath;
+        FileEncryptionSourcePathText.Foreground = (Brush)FindResource("TextPrimary");
+
+        if (string.IsNullOrWhiteSpace(_fileEncryptionOutputDirectory))
+        {
+            _fileEncryptionOutputDirectory = Path.GetDirectoryName(_fileEncryptionSourcePath) ?? string.Empty;
+            FileEncryptionOutputFolderText.Text = _fileEncryptionOutputDirectory;
+            FileEncryptionOutputFolderText.Foreground = (Brush)FindResource("TextPrimary");
+        }
+    }
+
+    private void BrowseFileEncryptionOutput_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fileEncryptionInProgress)
+            return;
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Choose the output folder",
+            Multiselect = false,
+            FolderName = Directory.Exists(_fileEncryptionOutputDirectory)
+                ? _fileEncryptionOutputDirectory
+                : Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+        };
+
+        if (dialog.ShowDialog(this) != true)
+            return;
+
+        _fileEncryptionOutputDirectory = Path.GetFullPath(dialog.FolderName);
+        FileEncryptionOutputFolderText.Text = _fileEncryptionOutputDirectory;
+        FileEncryptionOutputFolderText.Foreground = (Brush)FindResource("TextPrimary");
+    }
+
+    private async void FileEncryptionStart_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fileEncryptionInProgress)
+            return;
+
+        if (string.IsNullOrWhiteSpace(_fileEncryptionSourcePath) ||
+            !File.Exists(_fileEncryptionSourcePath))
+        {
+            ShowMessage("Choose an existing source file first.", "File required");
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_fileEncryptionOutputDirectory) ||
+            !Directory.Exists(_fileEncryptionOutputDirectory))
+        {
+            ShowMessage("Choose an existing output folder first.", "Output folder required");
+            return;
+        }
+
+        string password = FileEncryptionPasswordBox.Password;
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            ShowMessage("Enter a password to continue.", "Password required");
+            FileEncryptionPasswordBox.Focus();
+            return;
+        }
+
+        if (_fileEncryptionIsEncrypt &&
+            !string.Equals(password, FileEncryptionConfirmPasswordBox.Password, StringComparison.Ordinal))
+        {
+            ShowMessage("The password and confirmation do not match.", "Password confirmation");
+            FileEncryptionConfirmPasswordBox.Clear();
+            FileEncryptionConfirmPasswordBox.Focus();
+            return;
+        }
+
+        string? encryptedOutputPath = null;
+        if (_fileEncryptionIsEncrypt)
+        {
+            encryptedOutputPath = Path.Combine(
+                _fileEncryptionOutputDirectory,
+                Path.GetFileName(_fileEncryptionSourcePath) + ".keeperenc");
+
+            if (File.Exists(encryptedOutputPath))
+            {
+                ShowMessage(
+                    "A file with the encrypted output name already exists in that folder. Choose another output folder; KEEPER will not overwrite it.",
+                    "Output already exists");
+                return;
+            }
+        }
+
+        _fileEncryptionCancellation = new CancellationTokenSource();
+        CancellationToken cancellationToken = _fileEncryptionCancellation.Token;
+        _fileEncryptionInProgress = true;
+        SetFileEncryptionBusy(true);
+        FileEncryptionProgressBar.Value = 0;
+        FileEncryptionProgressText.Text = "Preparing secure file operation...";
+        FileEncryptionStatusText.Text = _fileEncryptionIsEncrypt
+            ? "Encrypting a copy. The source file is not being modified."
+            : "Authenticating and restoring a copy. The encrypted source is not being modified.";
+
+        var progress = new Progress<FileEncryptionProgress>(value =>
+        {
+            FileEncryptionProgressBar.Value = value.Percentage;
+            FileEncryptionProgressText.Text =
+                $"{value.Percentage:0.0}%  ·  {FormatFileSize(value.BytesProcessed)} / {FormatFileSize(value.TotalBytes)}";
+        });
+
+        try
+        {
+            FileEncryptionResult result;
+            if (_fileEncryptionIsEncrypt)
+            {
+                result = await Task.Run(
+                    () => _fileEncryptionService.EncryptAsync(
+                        _fileEncryptionSourcePath,
+                        encryptedOutputPath!,
+                        password,
+                        progress,
+                        cancellationToken),
+                    cancellationToken);
+                FileEncryptionStatusText.Text = "Encryption completed and the output was finalized.";
+                SetStatus("File encrypted successfully.");
+                ShowMessage(
+                    "The file was encrypted successfully. Your original file is unchanged.\n\nSaved to:\n" + result.OutputPath,
+                    "Encryption complete");
+            }
+            else
+            {
+                result = await Task.Run(
+                    () => _fileEncryptionService.DecryptAsync(
+                        _fileEncryptionSourcePath,
+                        _fileEncryptionOutputDirectory,
+                        password,
+                        progress,
+                        cancellationToken),
+                    cancellationToken);
+                FileEncryptionStatusText.Text = "Decryption completed and file authentication passed.";
+                SetStatus("File decrypted successfully.");
+                ShowMessage(
+                    "The file was decrypted successfully and its integrity was verified.\n\nRestored to:\n" + result.OutputPath,
+                    "Decryption complete");
+            }
+
+            FileEncryptionProgressBar.Value = 100;
+            FileEncryptionProgressText.Text = $"100.0%  ·  {FormatFileSize(result.BytesProcessed)}";
+        }
+        catch (OperationCanceledException)
+        {
+            FileEncryptionStatusText.Text =
+                "Operation canceled. KEEPER removed the incomplete temporary output; the source file was not changed.";
+            FileEncryptionProgressText.Text = "Canceled";
+            SetStatus("File encryption operation canceled.");
+        }
+        catch (CryptographicException)
+        {
+            FileEncryptionStatusText.Text =
+                "Authentication failed. The password may be incorrect or the encrypted file may have been modified.";
+            FileEncryptionProgressText.Text = "Authentication failed";
+            SetStatus("File decryption authentication failed.");
+            ShowMessage(
+                "KEEPER could not authenticate the file. The password may be incorrect, or the encrypted file may have been changed.",
+                "File authentication failed");
+        }
+        catch (InvalidDataException exception)
+        {
+            FileEncryptionStatusText.Text = "The encrypted file is incomplete, damaged, or unsupported.";
+            FileEncryptionProgressText.Text = "Invalid encrypted file";
+            SetStatus("The encrypted file could not be validated.");
+            ShowMessage(exception.Message, "Invalid encrypted file");
+        }
+        catch (Exception exception)
+        {
+            FileEncryptionStatusText.Text = "The operation could not be completed.";
+            FileEncryptionProgressText.Text = "Operation failed";
+            SetStatus("File operation failed.");
+            ShowMessage(exception.Message, "File encryption error");
+        }
+        finally
+        {
+            _fileEncryptionInProgress = false;
+            _fileEncryptionCancellation?.Dispose();
+            _fileEncryptionCancellation = null;
+            SetFileEncryptionBusy(false);
+            FileEncryptionPasswordBox.Clear();
+            FileEncryptionConfirmPasswordBox.Clear();
+            FileEncryptionPasswordStrengthText.Text = "Password strength: not set";
+
+            if (_closeAfterFileEncryption)
+            {
+                _closeAfterFileEncryption = false;
+                Close();
+            }
+        }
+    }
+
+    private void FileEncryptionCancel_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_fileEncryptionInProgress || _fileEncryptionCancellation is null)
+            return;
+
+        FileEncryptionCancelButton.IsEnabled = false;
+        FileEncryptionStatusText.Text = "Canceling safely and cleaning up the temporary output...";
+        _fileEncryptionCancellation.Cancel();
+    }
+
+    private void SetFileEncryptionBusy(bool isBusy)
+    {
+        FileEncryptionEncryptModeButton.IsEnabled = !isBusy;
+        FileEncryptionDecryptModeButton.IsEnabled = !isBusy;
+        FileEncryptionStartButton.IsEnabled = !isBusy;
+        FileEncryptionPasswordBox.IsEnabled = !isBusy;
+        FileEncryptionConfirmPasswordBox.IsEnabled = !isBusy;
+        FileEncryptionCancelButton.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
+        FileEncryptionCancelButton.IsEnabled = isBusy;
+    }
+
+    private static string FormatFileSize(long bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double size = Math.Max(0, bytes);
+        int unit = 0;
+        while (size >= 1024 && unit < units.Length - 1)
+        {
+            size /= 1024;
+            unit++;
+        }
+
+        return unit == 0 ? $"{size:0} {units[unit]}" : $"{size:0.0} {units[unit]}";
     }
 
     private void BrowseProtectFile_Click(object sender, RoutedEventArgs e)
@@ -969,6 +1279,25 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (_fileEncryptionInProgress)
+        {
+            MessageBoxResult choice = MessageBox.Show(
+                this,
+                "A file encryption operation is still running. Cancel it safely and close KEEPER?",
+                "File operation in progress",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (choice == MessageBoxResult.Yes)
+            {
+                _closeAfterFileEncryption = true;
+                _fileEncryptionCancellation?.Cancel();
+            }
+
+            e.Cancel = true;
+            return;
+        }
+
         _dataStore.SaveSettings(_settings);
         _dataStore.SaveHistory(_history);
     }
