@@ -7,7 +7,7 @@
 - Diagnostic logs: `%LOCALAPPDATA%\\Keeper\\Logs\\`.
 - New hidden hard-link aliases used for protected `.KEEPER` files: `%LOCALAPPDATA%\\Keeper\\Aliases\\`.
 - On the first launch after the storage-path update, ordinary data is copied back from `Desktop\\KEEPER\\` and byte-verified before the old copies are removed. Conflicting LocalAppData files are backed up under `MigrationBackups`.
-- The remaining legacy alias directory is renamed to `Desktop\\Keeper Data\\Aliases\\` using directory moves, not file copies. KEEPER updates each saved `OpenFilePath` in its policy database to match the new location. This preserves existing NTFS hard links and the protected-file relationship.
+- The remaining legacy alias directory is moved to `Desktop\\Keeper Data\\Aliases\\` using directory moves, not file copies. KEEPER updates each saved `OpenFilePath` in its policy database to match the new location. This preserves existing NTFS hard links and the protected-file relationship. If `Desktop\\Keeper` contains `.git`, `Keeper.sln`, or `Keeper.csproj`, it is treated as a source repository: only known KEEPER data files are migrated and only its `Aliases` directory is moved.
 
 ## Explicit user consent for Windows integration
 
