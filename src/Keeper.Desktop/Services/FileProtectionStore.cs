@@ -120,7 +120,7 @@ public sealed class FileProtectionStore
         if (!IsSameVolume(originalPath, _aliasRoot))
         {
             throw new InvalidOperationException(
-                "To keep all KEEPER-created folders on the Desktop, the selected file and Desktop must be on the same drive when using the .KEEPER extension.");
+                "To create the hidden .KEEPER file link, the selected file and KEEPER's LocalAppData folder must be on the same drive.");
         }
 
         lock (_sync)
@@ -258,14 +258,15 @@ public sealed class FileProtectionStore
                 // still held open by Word/Excel, its cleanup can be deferred safely.
                 File.Move(record.FilePath, record.OriginalFilePath);
 
+                var aliasDirectory = string.IsNullOrWhiteSpace(record.OpenFilePath)
+                    ? null
+                    : Path.GetDirectoryName(record.OpenFilePath);
+
                 try
                 {
                     if (!string.IsNullOrWhiteSpace(record.OpenFilePath) && File.Exists(record.OpenFilePath))
                         File.Delete(record.OpenFilePath);
 
-                    var aliasDirectory = string.IsNullOrWhiteSpace(record.OpenFilePath)
-                        ? null
-                        : Path.GetDirectoryName(record.OpenFilePath);
                     if (!string.IsNullOrWhiteSpace(aliasDirectory) && Directory.Exists(aliasDirectory))
                         Directory.Delete(aliasDirectory, recursive: true);
                 }
@@ -278,6 +279,9 @@ public sealed class FileProtectionStore
                 {
                     // Same best-effort cleanup behavior for a locked alias directory.
                 }
+
+                if (!string.IsNullOrWhiteSpace(aliasDirectory) && !Directory.Exists(aliasDirectory))
+                    TryCleanupLegacyDesktopAliasFolders(aliasDirectory);
             }
 
             database.Records.Remove(record);
@@ -310,6 +314,48 @@ public sealed class FileProtectionStore
         var temporaryPath = _databasePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllText(temporaryPath, JsonSerializer.Serialize(database, _jsonOptions));
         File.Move(temporaryPath, _databasePath, overwrite: true);
+    }
+
+    private static void TryCleanupLegacyDesktopAliasFolders(string aliasDirectory)
+    {
+        var desktopDirectory = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+        if (string.IsNullOrWhiteSpace(desktopDirectory))
+            return;
+
+        var legacyRoot = Path.Combine(desktopDirectory, "KEEPER");
+        var legacyAliasesRoot = Path.Combine(legacyRoot, "Aliases");
+        var aliasParent = Path.GetDirectoryName(Path.GetFullPath(aliasDirectory));
+
+        if (!string.Equals(
+                Path.TrimEndingDirectorySeparator(aliasParent ?? string.Empty),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(legacyAliasesRoot)),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        try
+        {
+            if (Directory.Exists(legacyAliasesRoot) &&
+                !Directory.EnumerateFileSystemEntries(legacyAliasesRoot).Any())
+            {
+                Directory.Delete(legacyAliasesRoot);
+            }
+
+            if (Directory.Exists(legacyRoot) &&
+                !Directory.EnumerateFileSystemEntries(legacyRoot).Any())
+            {
+                Directory.Delete(legacyRoot);
+            }
+        }
+        catch (IOException)
+        {
+            // Keep any folder that could not be safely removed.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Keep any folder that could not be safely removed.
+        }
     }
 
     private static bool IsSameVolume(string firstPath, string secondPath)
