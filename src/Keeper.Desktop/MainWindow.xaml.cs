@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows.Media;
 using System.Security.Cryptography;
 using System.Windows.Input;
 using System.Runtime.InteropServices;
@@ -826,6 +827,8 @@ public partial class MainWindow : Window
         FileEncryptionEncryptModeButton.IsEnabled = !isBusy;
         FileEncryptionDecryptModeButton.IsEnabled = !isBusy;
         FileEncryptionStartButton.IsEnabled = !isBusy;
+        FileEncryptionBrowseSourceButton.IsEnabled = !isBusy;
+        FileEncryptionBrowseOutputButton.IsEnabled = !isBusy;
         FileEncryptionPasswordBox.IsEnabled = !isBusy;
         FileEncryptionConfirmPasswordBox.IsEnabled = !isBusy;
         FileEncryptionCancelButton.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
