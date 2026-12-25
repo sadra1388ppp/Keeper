@@ -44,6 +44,41 @@ public sealed class FileProtectionStore
                 .ToList();
     }
 
+    /// <summary>
+    /// Updates stored open-file paths after KEEPER's legacy Desktop alias folder is renamed.
+    /// The actual protected file paths and file contents are not changed.
+    /// </summary>
+    public int UpdateLegacyAliasPaths(string oldAliasRoot, string newAliasRoot)
+    {
+        if (string.IsNullOrWhiteSpace(oldAliasRoot))
+            throw new ArgumentException("The old alias folder path is required.", nameof(oldAliasRoot));
+        if (string.IsNullOrWhiteSpace(newAliasRoot))
+            throw new ArgumentException("The new alias folder path is required.", nameof(newAliasRoot));
+
+        var oldRoot = Path.GetFullPath(oldAliasRoot);
+        var newRoot = Path.GetFullPath(newAliasRoot);
+
+        lock (_sync)
+        {
+            var database = Load();
+            var updatedCount = 0;
+
+            foreach (var record in database.Records)
+            {
+                if (!TryRebasePath(record.OpenFilePath, oldRoot, newRoot, out var updatedPath))
+                    continue;
+
+                record.OpenFilePath = updatedPath;
+                updatedCount++;
+            }
+
+            if (updatedCount > 0)
+                Save(database);
+
+            return updatedCount;
+        }
+    }
+
     public ProtectedFileRecord? Find(string filePath)
     {
         var normalizedPath = NormalizePath(filePath);
@@ -322,7 +357,7 @@ public sealed class FileProtectionStore
         if (string.IsNullOrWhiteSpace(desktopDirectory))
             return;
 
-        var legacyRoot = Path.Combine(desktopDirectory, "KEEPER");
+        var legacyRoot = Path.Combine(desktopDirectory, "Keeper Data");
         var legacyAliasesRoot = Path.Combine(legacyRoot, "Aliases");
         var aliasParent = Path.GetDirectoryName(Path.GetFullPath(aliasDirectory));
 
@@ -356,6 +391,30 @@ public sealed class FileProtectionStore
         {
             // Keep any folder that could not be safely removed.
         }
+    }
+
+    private static bool TryRebasePath(
+        string? path,
+        string oldRoot,
+        string newRoot,
+        out string updatedPath)
+    {
+        updatedPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+
+        var fullPath = Path.GetFullPath(path);
+        var relativePath = Path.GetRelativePath(oldRoot, fullPath);
+        if (Path.IsPathRooted(relativePath) ||
+            string.Equals(relativePath, "..", StringComparison.Ordinal) ||
+            relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+            relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        updatedPath = Path.GetFullPath(Path.Combine(newRoot, relativePath));
+        return true;
     }
 
     private static bool IsSameVolume(string firstPath, string secondPath)
