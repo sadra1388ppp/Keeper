@@ -18,6 +18,10 @@ public partial class App : Application
         try
         {
             KeeperStoragePaths.MigrateDesktopData();
+            KeeperStoragePaths.RenameLegacyDesktopFolder();
+            new FileProtectionStore().UpdateLegacyAliasPaths(
+                KeeperStoragePaths.LegacyDesktopAliasesRoot,
+                KeeperStoragePaths.RenamedDesktopAliasesRoot);
         }
         catch (Exception exception)
         {
