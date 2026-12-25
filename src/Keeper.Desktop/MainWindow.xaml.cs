@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Security.Cryptography;
-using System.Text.Json;
 using System.Windows.Input;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -360,17 +359,12 @@ public partial class MainWindow : Window
 
         string format = SelectedTransformMethod;
         TransformHintText.Text = TextTransformService.GetHint(format);
-        bool requiresSecret = TextTransformService.RequiresSecret(format);
-
-        TransformSecretPanel.Visibility = requiresSecret ? Visibility.Visible : Visibility.Collapsed;
-        TransformSecretLabel.Text = TextTransformService.GetSecretLabel(format);
-        TransformSecretHintText.Text = TextTransformService.GetSecretHint(format);
 
         bool isAes = format == "AES-256-GCM";
         TransformEncodeButton.Content = isAes ? "Encrypt →" : "Encode →";
         TransformDecodeButton.Content = isAes ? "← Decrypt" : "← Decode";
         TransformInputTextBox.ToolTip = isAes
-            ? "Enter the text you want to encrypt."
+            ? "Enter the text you want to encrypt or decrypt."
             : "Type or paste text here.";
     }
 
@@ -397,39 +391,28 @@ public partial class MainWindow : Window
             return;
         }
 
+        string password = string.Empty;
+        if (!TryPromptForAesPassword(isEncryption: true, out password))
+            return;
+
         try
         {
             TransformOutputTextBox.Text = TextTransformService.Encode(
                 TransformInputTextBox.Text,
                 SelectedTransformMethod,
-                TransformSecretBox.Password);
+                password);
 
-            string status = SelectedTransformMethod switch
-            {
-                "AES-256-GCM" => "Text encrypted with AES-256-GCM. Keep the password safe; KEEPER cannot recover it.",
-                "JWT" => "JWT created and signed with HS256. JWT payloads are signed, not encrypted.",
-                _ => $"Encoded with {SelectedTransformMethod}."
-            };
+            string status = SelectedTransformMethod == "AES-256-GCM"
+                ? "Text encrypted with AES-256-GCM. Keep the password safe; KEEPER cannot recover it."
+                : $"Encoded with {SelectedTransformMethod}.";
 
             SetTransformStatus(status);
-            UpdateTransformStats();
-        }
-        catch (JsonException)
-        {
-            TransformOutputTextBox.Clear();
-            SetTransformStatus("JWT input must be valid JSON.");
             UpdateTransformStats();
         }
         catch (ArgumentException)
         {
             TransformOutputTextBox.Clear();
-            SetTransformStatus($"{SelectedTransformMethod} requires a non-empty secret or password.");
-            UpdateTransformStats();
-        }
-        catch (InvalidOperationException)
-        {
-            TransformOutputTextBox.Clear();
-            SetTransformStatus("JWT encoding requires a JSON object and a secret.");
+            SetTransformStatus("A valid encryption password is required.");
             UpdateTransformStats();
         }
         catch (Exception exception)
@@ -438,6 +421,23 @@ public partial class MainWindow : Window
             SetTransformStatus($"Encoding failed: {exception.Message}");
             UpdateTransformStats();
         }
+    }
+
+    private bool TryPromptForAesPassword(bool isEncryption, out string password)
+    {
+        password = string.Empty;
+        if (SelectedTransformMethod != "AES-256-GCM")
+            return true;
+
+        var dialog = new AesPasswordDialog(isEncryption) { Owner = this };
+        if (dialog.ShowDialog() != true)
+        {
+            SetTransformStatus(isEncryption ? "Encryption canceled." : "Decryption canceled.");
+            return false;
+        }
+
+        password = dialog.Password;
+        return true;
     }
 
     private void TransformDecode_Click(object sender, RoutedEventArgs e)
@@ -449,26 +449,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        string password = string.Empty;
+        if (!TryPromptForAesPassword(isEncryption: false, out password))
+            return;
+
         try
         {
             TextTransformResult result = TextTransformService.Decode(
                 TransformInputTextBox.Text,
                 SelectedTransformMethod,
-                TransformSecretBox.Password);
+                password);
 
             TransformOutputTextBox.Text = result.Output;
-
-            string status = SelectedTransformMethod switch
-            {
-                "AES-256-GCM" => "Text decrypted and authentication verified.",
-                "JWT" when !result.JwtSignatureChecked =>
-                    "JWT decoded without signature verification. Do not trust this token yet.",
-                "JWT" when result.JwtSignatureValid =>
-                    "JWT decoded and HS256 signature verified.",
-                "JWT" =>
-                    "JWT decoded, but the HS256 signature is INVALID. Do not trust this token.",
-                _ => $"Decoded with {SelectedTransformMethod}."
-            };
+            string status = SelectedTransformMethod == "AES-256-GCM"
+                ? "Text decrypted and authentication verified."
+                : $"Decoded with {SelectedTransformMethod}.";
 
             SetTransformStatus(status);
             UpdateTransformStats();
@@ -485,16 +480,10 @@ public partial class MainWindow : Window
             SetTransformStatus($"Invalid {SelectedTransformMethod} input.");
             UpdateTransformStats();
         }
-        catch (JsonException)
-        {
-            TransformOutputTextBox.Clear();
-            SetTransformStatus("The JWT contains invalid JSON.");
-            UpdateTransformStats();
-        }
         catch (ArgumentException)
         {
             TransformOutputTextBox.Clear();
-            SetTransformStatus($"{SelectedTransformMethod} requires the correct secret or password.");
+            SetTransformStatus("The correct password is required.");
             UpdateTransformStats();
         }
         catch (Exception exception)
