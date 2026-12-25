@@ -130,7 +130,8 @@ public partial class MainWindow : Window
         {
             0 => ("Dashboard", "Manage access to your original files."),
             1 => ("Protect File", "Add a password without changing the normal Windows app or file icon."),
-            2 => ("Activity", "A local record of file-access events."),
+            2 => ("Protected Files", "Manage your protected files."),
+            3 => ("Activity", "A local record of file-access events."),
             _ => ("Settings", "Adjust KEEPER for this computer.")
         };
 
@@ -143,8 +144,9 @@ public partial class MainWindow : Window
     {
         DashboardNav.Style = (Style)FindResource(selectedIndex == 0 ? "NavigationButtonActive" : "NavigationButton");
         ProtectFileNav.Style = (Style)FindResource(selectedIndex == 1 ? "NavigationButtonActive" : "NavigationButton");
-        ActivityNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
-        SettingsNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
+        ProtectedFilesNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
+        ActivityNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
+        SettingsNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
     }
 
     private void BrowseProtectFile_Click(object sender, RoutedEventArgs e)
