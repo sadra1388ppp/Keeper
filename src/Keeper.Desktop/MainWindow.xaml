@@ -1,21 +1,120 @@
 <Window x:Class="Keeper.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="KEEPER" Height="820" Width="1280" MinHeight="620" MinWidth="980"
-        WindowStartupLocation="CenterScreen" ResizeMode="CanResize"
+        WindowStartupLocation="CenterScreen" ResizeMode="CanResize" WindowStyle="None"
+        StateChanged="Window_StateChanged"
         Background="{DynamicResource AppBackground}"
         Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         Loaded="Window_Loaded" SizeChanged="Window_SizeChanged"
         Closing="Window_Closing">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="42" ResizeBorderThickness="6"
+                            GlassFrameThickness="0" CornerRadius="0"
+                            UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="42"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="230"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <Border Grid.Column="0" Background="{DynamicResource PanelBackground}"
+        <Grid Grid.Row="0" Grid.ColumnSpan="2" Background="{DynamicResource PanelBackground}"
+              MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="17,0,0,0">
+                <Border Width="23" Height="23" CornerRadius="6"
+                        Background="{DynamicResource AccentBrush}">
+                    <TextBlock Text="K" FontSize="15" FontWeight="Bold"
+                               Foreground="#09251F" HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="KEEPER" FontSize="11" FontWeight="Bold"
+                           Foreground="{DynamicResource TextPrimary}"
+                           VerticalAlignment="Center" Margin="9,0,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                        Margin="0,0,7,0">
+                <Button x:Name="MinimizeWindowButton" Content="&#xE921;"
+                        FontFamily="Segoe MDL2 Assets" FontSize="10"
+                        Width="42" Height="32" Padding="0"
+                        Background="Transparent" BorderBrush="Transparent"
+                        Foreground="{DynamicResource TextMuted}"
+                        Click="MinimizeWindow_Click" ToolTip="Minimize">
+                    <Button.Template>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                                    CornerRadius="6">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="ButtonSurface" Property="Background"
+                                            Value="{DynamicResource CardRaised}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <Button x:Name="MaximizeRestoreButton" Content="&#xE922;"
+                        FontFamily="Segoe MDL2 Assets" FontSize="10"
+                        Width="42" Height="32" Padding="0"
+                        Background="Transparent" BorderBrush="Transparent"
+                        Foreground="{DynamicResource TextMuted}"
+                        Click="MaximizeRestoreWindow_Click" ToolTip="Maximize">
+                    <Button.Template>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                                    CornerRadius="6">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="ButtonSurface" Property="Background"
+                                            Value="{DynamicResource CardRaised}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+                <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10"
+                        Width="44" Height="32" Padding="0" Margin="2,0,0,0"
+                        Background="Transparent" BorderBrush="Transparent"
+                        Foreground="{DynamicResource TextMuted}"
+                        Click="CloseWindow_Click" ToolTip="Close">
+                    <Button.Template>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                                    CornerRadius="6">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="ButtonSurface" Property="Background" Value="#D92D3A"/>
+                                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
+            <Border VerticalAlignment="Bottom" Height="1"
+                    Background="{DynamicResource LineBrush}" Opacity="0.8"/>
+        </Grid>
+
+        <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource PanelBackground}"
                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
             <Grid Margin="18,22,18,18">
                 <Grid.RowDefinitions>
@@ -79,7 +178,7 @@
             </Grid>
         </Border>
 
-        <Grid x:Name="WorkspaceGrid" Grid.Column="1" Margin="30,24,30,26">
+        <Grid x:Name="WorkspaceGrid" Grid.Row="1" Grid.Column="1" Margin="30,24,30,26">
             <Grid.RowDefinitions>
                 <RowDefinition Height="68"/>
                 <RowDefinition Height="*"/>
