@@ -11,7 +11,7 @@ public sealed class LocalDataStore
     public LocalDataStore(string? storageRoot = null)
     {
         _root = storageRoot is null
-            ? KeeperStoragePaths.DesktopRoot
+            ? KeeperStoragePaths.AppDataRoot
             : Path.GetFullPath(storageRoot);
     }
 
