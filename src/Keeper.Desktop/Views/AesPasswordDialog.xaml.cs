@@ -1,19 +1,24 @@
+using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Input;
+using Keeper.Desktop.Services;
 
 namespace Keeper.Desktop.Views;
 
 public partial class AesPasswordDialog : Window
 {
     private readonly bool _confirmPassword;
+    private readonly string _encryptedText;
 
     public string Password => PasswordInput.Password;
+    public string DecryptedText { get; private set; } = string.Empty;
 
-    public AesPasswordDialog(bool isEncryption)
+    public AesPasswordDialog(bool isEncryption, string encryptedText = "")
     {
         InitializeComponent();
 
         _confirmPassword = isEncryption;
+        _encryptedText = encryptedText;
         if (isEncryption)
         {
             DialogHeading.Text = "Set an encryption password";
@@ -83,6 +88,31 @@ public partial class AesPasswordDialog : Window
         }
 
         DialogErrorText.Visibility = Visibility.Collapsed;
+
+        if (!_confirmPassword)
+        {
+            try
+            {
+                DecryptedText = TextTransformService.Decode(
+                    _encryptedText,
+                    "AES-256-GCM",
+                    PasswordInput.Password).Output;
+            }
+            catch (CryptographicException)
+            {
+                PasswordInput.Clear();
+                ShowError("Password is incorrect. The encrypted text may also have been modified.");
+                PasswordInput.Focus();
+                return;
+            }
+            catch (FormatException)
+            {
+                ShowError("The encrypted text is invalid or damaged.");
+                PasswordInput.Focus();
+                return;
+            }
+        }
+
         DialogResult = true;
     }
 
