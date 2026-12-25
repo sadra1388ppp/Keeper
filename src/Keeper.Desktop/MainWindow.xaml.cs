@@ -42,6 +42,57 @@ public partial class MainWindow : Window
         UpdateNavigationState(0);
     }
 
+    private void MinimizeWindow_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState.Minimized;
+    }
+
+    private void MaximizeRestoreWindow_Click(object sender, RoutedEventArgs e)
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+        UpdateWindowChromeButtons();
+    }
+
+    private void CloseWindow_Click(object sender, RoutedEventArgs e)
+    {
+        Close();
+    }
+
+    private void Window_StateChanged(object? sender, EventArgs e)
+    {
+        UpdateWindowChromeButtons();
+    }
+
+    private void UpdateWindowChromeButtons()
+    {
+        if (MaximizeRestoreButton is null)
+            return;
+
+        var isMaximized = WindowState == WindowState.Maximized;
+        MaximizeRestoreButton.Content = isMaximized ? "\\uE923" : "\\uE922";
+        MaximizeRestoreButton.ToolTip = isMaximized ? "Restore" : "Maximize";
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != System.Windows.Input.MouseButton.Left)
+            return;
+
+        if (e.ClickCount == 2)
+        {
+            WindowState = WindowState == WindowState.Maximized
+                ? WindowState.Normal
+                : WindowState.Maximized;
+            UpdateWindowChromeButtons();
+            return;
+        }
+
+        if (WindowState == WindowState.Normal)
+            DragMove();
+    }
+
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         var workArea = SystemParameters.WorkArea;
