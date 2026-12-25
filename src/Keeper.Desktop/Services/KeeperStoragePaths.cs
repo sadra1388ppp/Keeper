@@ -1,67 +1,74 @@
 namespace Keeper.Desktop.Services;
 
 /// <summary>
-/// All persistent KEEPER data belongs under the user's Desktop\KEEPER folder.
-/// The old LocalAppData path is used only once as a migration source.
+/// Stores KEEPER's persistent application data under the current user's LocalAppData folder.
+/// Legacy hard-link aliases are intentionally left at their original Desktop paths during migration,
+/// because copying them as ordinary files would break the links to protected files.
 /// </summary>
 public static class KeeperStoragePaths
 {
-    private const string ProductFolderName = "KEEPER";
+    private const string ProductFolderName = "Keeper";
+    private const string LegacyDesktopFolderName = "KEEPER";
 
-    public static string DesktopRoot => Path.Combine(GetDesktopDirectory(), ProductFolderName);
-    public static string ProtectionRoot => Path.Combine(DesktopRoot, "Protection");
-    public static string LogsRoot => Path.Combine(DesktopRoot, "Logs");
-    public static string AliasesRoot => Path.Combine(DesktopRoot, "Aliases");
+    public static string AppDataRoot => Path.Combine(GetLocalAppDataDirectory(), ProductFolderName);
+    public static string ProtectionRoot => Path.Combine(AppDataRoot, "Protection");
+    public static string LogsRoot => Path.Combine(AppDataRoot, "Logs");
+    public static string AliasesRoot => Path.Combine(AppDataRoot, "Aliases");
 
-    private static string LegacyRoot => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Keeper");
+    private static string LegacyDesktopRoot => Path.Combine(GetDesktopDirectory(), LegacyDesktopFolderName);
 
     /// <summary>
-    /// Moves all data created by older KEEPER versions from LocalAppData to the
-    /// Desktop folder. Files already present at the destination are backed up
-    /// before the old copy is installed. Source files are deleted only after a
-    /// byte-for-byte verified copy exists on the Desktop.
+    /// Returns KEEPER's ordinary application data from Desktop\KEEPER to LocalAppData\Keeper.
+    /// Existing alias directories stay in place until their protected-file records are removed.
     /// </summary>
-    public static void MigrateLegacyData()
+    public static void MigrateDesktopData()
     {
-        MigrateLegacyData(LegacyRoot, DesktopRoot);
+        MigrateDesktopData(LegacyDesktopRoot, AppDataRoot);
     }
 
     /// <summary>
-    /// Explicit paths are exposed so the migration can be tested without touching
-    /// the current user's real Desktop or LocalAppData folders.
+    /// Explicit paths allow migration tests without touching the current user's real folders.
+    /// Conflicting LocalAppData files are backed up before the Desktop copy is installed.
+    /// Every migrated file is byte-verified before its Desktop source is deleted.
     /// </summary>
-    public static void MigrateLegacyData(string legacyRoot, string desktopRoot)
+    public static void MigrateDesktopData(string desktopRoot, string appDataRoot)
     {
-        if (string.IsNullOrWhiteSpace(legacyRoot))
-            throw new ArgumentException("The legacy storage path is required.", nameof(legacyRoot));
         if (string.IsNullOrWhiteSpace(desktopRoot))
-            throw new ArgumentException("The Desktop storage path is required.", nameof(desktopRoot));
+            throw new ArgumentException("The legacy Desktop storage path is required.", nameof(desktopRoot));
+        if (string.IsNullOrWhiteSpace(appDataRoot))
+            throw new ArgumentException("The LocalAppData storage path is required.", nameof(appDataRoot));
 
-        var sourceRoot = Path.GetFullPath(legacyRoot);
-        var destinationRoot = Path.GetFullPath(desktopRoot);
+        var sourceRoot = Path.GetFullPath(desktopRoot);
+        var destinationRoot = Path.GetFullPath(appDataRoot);
 
         if (PathsEqual(sourceRoot, destinationRoot))
             return;
         if (!Directory.Exists(sourceRoot))
             return;
-        if (IsSubdirectory(destinationRoot, sourceRoot))
-            throw new InvalidOperationException("The Desktop storage folder cannot be inside the legacy storage folder.");
+        if (IsSameOrSubdirectory(destinationRoot, sourceRoot))
+            throw new InvalidOperationException("The LocalAppData storage folder cannot be inside the legacy Desktop storage folder.");
+        if (IsSameOrSubdirectory(sourceRoot, destinationRoot))
+            throw new InvalidOperationException("The legacy Desktop storage folder cannot be inside the LocalAppData storage folder.");
 
+        var sourceAliasesRoot = Path.Combine(sourceRoot, "Aliases");
         Directory.CreateDirectory(destinationRoot);
+
         var backupRoot = Path.Combine(
             destinationRoot,
             "MigrationBackups",
             DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff"));
 
-        foreach (var sourceFile in Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories)
-                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
+        var sourceFiles = Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories)
+            .Where(path => !IsSameOrSubdirectory(path, sourceAliasesRoot))
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var sourceFile in sourceFiles)
         {
             var relativePath = Path.GetRelativePath(sourceRoot, sourceFile);
             var destinationFile = Path.Combine(destinationRoot, relativePath);
             var destinationDirectory = Path.GetDirectoryName(destinationFile)
-                                      ?? throw new InvalidOperationException("Could not resolve a Desktop data folder.");
+                                      ?? throw new InvalidOperationException("Could not resolve a LocalAppData data folder.");
             Directory.CreateDirectory(destinationDirectory);
 
             if (File.Exists(destinationFile))
@@ -100,7 +107,16 @@ public static class KeeperStoragePaths
             }
         }
 
-        Directory.Delete(sourceRoot, recursive: true);
+        CleanupEmptySourceDirectories(sourceRoot, sourceAliasesRoot);
+    }
+
+    private static string GetLocalAppDataDirectory()
+    {
+        var localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localAppDataDirectory))
+            throw new InvalidOperationException("Windows did not return a valid LocalAppData folder path.");
+
+        return localAppDataDirectory;
     }
 
     private static string GetDesktopDirectory()
@@ -110,6 +126,31 @@ public static class KeeperStoragePaths
             throw new InvalidOperationException("Windows did not return a valid Desktop folder path.");
 
         return desktopDirectory;
+    }
+
+    private static void CleanupEmptySourceDirectories(string sourceRoot, string sourceAliasesRoot)
+    {
+        foreach (var directory in Directory.EnumerateDirectories(sourceRoot, "*", SearchOption.AllDirectories)
+                     .OrderByDescending(path => path.Length))
+        {
+            if (Directory.Exists(sourceAliasesRoot) &&
+                IsSameOrSubdirectory(directory, sourceAliasesRoot))
+            {
+                continue;
+            }
+
+            if (!Directory.EnumerateFileSystemEntries(directory).Any())
+                Directory.Delete(directory);
+        }
+
+        if (Directory.Exists(sourceAliasesRoot) &&
+            !Directory.EnumerateFileSystemEntries(sourceAliasesRoot).Any())
+        {
+            Directory.Delete(sourceAliasesRoot);
+        }
+
+        if (Directory.Exists(sourceRoot) && !Directory.EnumerateFileSystemEntries(sourceRoot).Any())
+            Directory.Delete(sourceRoot);
     }
 
     private static bool FilesAreIdentical(string firstPath, string secondPath)
@@ -145,13 +186,13 @@ public static class KeeperStoragePaths
             StringComparison.OrdinalIgnoreCase);
     }
 
-    private static bool IsSubdirectory(string candidate, string parent)
+    private static bool IsSameOrSubdirectory(string candidate, string parent)
     {
         var relative = Path.GetRelativePath(parent, candidate);
-        return !string.Equals(relative, ".", StringComparison.Ordinal) &&
-               !Path.IsPathRooted(relative) &&
-               relative != ".." &&
-               !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
-               !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal);
+        return string.Equals(relative, ".", StringComparison.Ordinal) ||
+               (!Path.IsPathRooted(relative) &&
+                !string.Equals(relative, "..", StringComparison.Ordinal) &&
+                !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) &&
+                !relative.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal));
     }
 }
