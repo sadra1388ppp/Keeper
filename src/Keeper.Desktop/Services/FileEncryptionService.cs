@@ -557,6 +557,9 @@ public sealed class FileEncryptionService
 
     private static void ValidateOriginalFileName(string fileName)
     {
+        if (string.IsNullOrWhiteSpace(fileName))
+            throw new InvalidDataException("The encrypted file contains an invalid original filename.");
+
         int extensionSeparator = fileName.IndexOf('.');
         string deviceName = (extensionSeparator >= 0
             ? fileName[..extensionSeparator]
@@ -574,8 +577,7 @@ public sealed class FileEncryptionService
               deviceName.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
              deviceName[3] is >= '1' and <= '9');
 
-        if (string.IsNullOrWhiteSpace(fileName) ||
-            fileName is "." or ".." ||
+        if (fileName is "." or ".." ||
             fileName.EndsWith(' ') ||
             fileName.EndsWith('.') ||
             fileName.IndexOfAny(['/', '\\', ':']) >= 0 ||
