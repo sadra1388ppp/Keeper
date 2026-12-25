@@ -18,8 +18,6 @@ The `.keeperenc` format uses the versioned `KPRF0001` header. Keep the original 
 
 ## Protect and open a file (without content encryption)
 
-## Protect and open a file
-
 - Select an existing file in **Protect File** and set a password.
 - KEEPER stores a salted PBKDF2 password verifier and remembers the file's normal desktop application.
 - All KEEPER settings, activity history, password records, and diagnostic logs are stored under \`Desktop\KEEPER\`. Existing data from the old LocalAppData location is migrated only as part of KEEPER's own data migration.
@@ -59,4 +57,4 @@ dotnet build .\Keeper.sln -c Release
 dotnet test .\Keeper.sln -c Release
 \`\`\`
 
-The tests verify password hashing, metadata storage, and that original file bytes remain unchanged in the .KEEPER extension mode. They do not prove system-wide file-access enforcement.
+The automated tests cover password storage, text transforms, streaming file encryption and decryption, wrong passwords, tampering, truncated files, cancellation cleanup, output collision handling, and unchanged original files in the .KEEPER extension mode. They do not prove system-wide file-access enforcement.
