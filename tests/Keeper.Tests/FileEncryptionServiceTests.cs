@@ -1,0 +1,233 @@
+using System.Security.Cryptography;
+using Keeper.Desktop.Services;
+using Xunit;
+
+namespace Keeper.Tests;
+
+public sealed class FileEncryptionServiceTests
+{
+    private readonly FileEncryptionService _service = new();
+
+    [Fact]
+    public async Task Encrypt_and_decrypt_round_trip_preserves_bytes_and_original_file()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "sample.bin");
+            string encrypted = Path.Combine(root, "sample.bin.keeperenc");
+            string outputFolder = Path.Combine(root, "restored");
+            Directory.CreateDirectory(outputFolder);
+
+            byte[] original = RandomNumberGenerator.GetBytes(
+                FileEncryptionService.ChunkSizeBytes + 137);
+            await File.WriteAllBytesAsync(source, original);
+
+            FileEncryptionResult encryption = await _service.EncryptAsync(
+                source, encrypted, "correct horse battery staple");
+            Assert.True(File.Exists(source));
+            Assert.Equal(original, await File.ReadAllBytesAsync(source));
+            Assert.True(File.Exists(encrypted));
+            Assert.Equal("sample.bin", encryption.OriginalFileName);
+
+            FileEncryptionResult decryption = await _service.DecryptAsync(
+                encrypted, outputFolder, "correct horse battery staple");
+
+            string restored = Path.Combine(outputFolder, "sample.bin");
+            Assert.Equal(restored, decryption.OutputPath);
+            Assert.Equal(original, await File.ReadAllBytesAsync(restored));
+            Assert.Equal(original.Length, decryption.BytesProcessed);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Empty_file_round_trips()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "empty.dat");
+            string encrypted = Path.Combine(root, "empty.dat.keeperenc");
+            string outputFolder = Path.Combine(root, "out");
+            Directory.CreateDirectory(outputFolder);
+            await File.WriteAllBytesAsync(source, []);
+
+            await _service.EncryptAsync(source, encrypted, "empty-file-password");
+            await _service.DecryptAsync(encrypted, outputFolder, "empty-file-password");
+
+            Assert.Empty(await File.ReadAllBytesAsync(Path.Combine(outputFolder, "empty.dat")));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Wrong_password_fails_without_creating_a_final_output()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "secret.txt");
+            string encrypted = Path.Combine(root, "secret.txt.keeperenc");
+            string outputFolder = Path.Combine(root, "out");
+            Directory.CreateDirectory(outputFolder);
+            await File.WriteAllTextAsync(source, "private data");
+            await _service.EncryptAsync(source, encrypted, "right-password");
+
+            await Assert.ThrowsAsync<CryptographicException>(() =>
+                _service.DecryptAsync(encrypted, outputFolder, "wrong-password"));
+
+            Assert.False(File.Exists(Path.Combine(outputFolder, "secret.txt")));
+            Assert.Empty(Directory.GetFiles(outputFolder));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Tampered_encrypted_file_fails_authentication_without_output()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "data.txt");
+            string encrypted = Path.Combine(root, "data.txt.keeperenc");
+            string outputFolder = Path.Combine(root, "out");
+            Directory.CreateDirectory(outputFolder);
+            await File.WriteAllTextAsync(source, "authenticated content");
+            await _service.EncryptAsync(source, encrypted, "password");
+
+            byte[] package = await File.ReadAllBytesAsync(encrypted);
+            package[^1] ^= 0x80;
+            await File.WriteAllBytesAsync(encrypted, package);
+
+            await Assert.ThrowsAsync<CryptographicException>(() =>
+                _service.DecryptAsync(encrypted, outputFolder, "password"));
+
+            Assert.False(File.Exists(Path.Combine(outputFolder, "data.txt")));
+            Assert.Empty(Directory.GetFiles(outputFolder));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Truncated_encrypted_file_is_rejected_without_output()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "data.bin");
+            string encrypted = Path.Combine(root, "data.bin.keeperenc");
+            string outputFolder = Path.Combine(root, "out");
+            Directory.CreateDirectory(outputFolder);
+            await File.WriteAllBytesAsync(source, RandomNumberGenerator.GetBytes(4096));
+            await _service.EncryptAsync(source, encrypted, "password");
+
+            byte[] package = await File.ReadAllBytesAsync(encrypted);
+            await File.WriteAllBytesAsync(encrypted, package[..^5]);
+
+            await Assert.ThrowsAsync<InvalidDataException>(() =>
+                _service.DecryptAsync(encrypted, outputFolder, "password"));
+
+            Assert.False(File.Exists(Path.Combine(outputFolder, "data.bin")));
+            Assert.Empty(Directory.GetFiles(outputFolder));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Encryption_never_overwrites_an_existing_output()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "source.txt");
+            string encrypted = Path.Combine(root, "existing.keeperenc");
+            await File.WriteAllTextAsync(source, "source");
+            await File.WriteAllTextAsync(encrypted, "keep this file");
+
+            await Assert.ThrowsAsync<IOException>(() =>
+                _service.EncryptAsync(source, encrypted, "password"));
+
+            Assert.Equal("source", await File.ReadAllTextAsync(source));
+            Assert.Equal("keep this file", await File.ReadAllTextAsync(encrypted));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Decryption_never_overwrites_an_existing_restored_file()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "source.txt");
+            string encrypted = Path.Combine(root, "source.txt.keeperenc");
+            string outputFolder = Path.Combine(root, "out");
+            Directory.CreateDirectory(outputFolder);
+            await File.WriteAllTextAsync(source, "secret");
+            await _service.EncryptAsync(source, encrypted, "password");
+            string conflict = Path.Combine(outputFolder, "source.txt");
+            await File.WriteAllTextAsync(conflict, "keep this file");
+
+            await Assert.ThrowsAsync<IOException>(() =>
+                _service.DecryptAsync(encrypted, outputFolder, "password"));
+
+            Assert.Equal("keep this file", await File.ReadAllTextAsync(conflict));
+            Assert.Single(Directory.GetFiles(outputFolder));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Canceled_operation_does_not_create_output()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "cancel.txt");
+            string encrypted = Path.Combine(root, "cancel.txt.keeperenc");
+            await File.WriteAllTextAsync(source, "cancel me");
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                _service.EncryptAsync(source, encrypted, "password", cancellationToken: cancellation.Token));
+
+            Assert.True(File.Exists(source));
+            Assert.False(File.Exists(encrypted));
+            Assert.Single(Directory.GetFiles(root));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static string CreateTemporaryDirectory()
+    {
+        string path = Path.Combine(Path.GetTempPath(), "KeeperFileEncryptionTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(path);
+        return path;
+    }
+}
