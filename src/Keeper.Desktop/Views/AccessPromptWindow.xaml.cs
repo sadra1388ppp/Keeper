@@ -24,8 +24,8 @@ public partial class AccessPromptWindow : Window
     {
         if (!File.Exists(_filePath))
         {
-            ErrorText.Text = "FILE NOT FOUND // The selected file is no longer available.";
-            FilePasswordBox.IsEnabled = false;
+            ShowError("The selected file is no longer available.");
+            SetPasswordControlsEnabled(false);
             return;
         }
 
@@ -36,11 +36,16 @@ public partial class AccessPromptWindow : Window
             // of a type KEEPER has seen before. Forward it to the saved normal app.
             var defaultApplication = _store.GetDefaultApplicationForExtension(Path.GetExtension(_filePath));
             if (!TryOpenOriginal(defaultApplication))
-                ErrorText.Text = "NO POLICY FOUND // No saved default application exists for this file type.";
+            {
+                ShowError("No saved KEEPER password policy or original application was found for this file.");
+                SetPasswordControlsEnabled(false);
+            }
+
             return;
         }
 
         FilePasswordBox.Focus();
+        Keyboard.Focus(FilePasswordBox);
     }
 
     private void Unlock_Click(object sender, RoutedEventArgs e)
@@ -54,18 +59,19 @@ public partial class AccessPromptWindow : Window
 
         if (string.IsNullOrEmpty(password))
         {
-            ErrorText.Text = "PASSWORD REQUIRED // Enter the file password.";
+            ShowError("Enter the password to unlock this file.");
+            FocusActivePasswordField();
             return;
         }
 
+        ClearError();
+
         if (!_store.Verify(_record, password))
         {
-            ErrorText.Text = "ACCESS DENIED // The password is incorrect.";
             SaveAccessEvent("Access denied", "Denied");
-            FilePasswordBox.Clear();
-            if (VisiblePasswordBox.Visibility == Visibility.Visible)
-                VisiblePasswordBox.Clear();
-            FilePasswordBox.Focus();
+            ClearPasswordInputs();
+            ShowError("That password is incorrect. Please try again.");
+            FocusActivePasswordField();
             return;
         }
 
@@ -76,7 +82,7 @@ public partial class AccessPromptWindow : Window
                 : _record.OpenFilePath;
 
             if (!File.Exists(applicationFilePath))
-                throw new FileNotFoundException("The original-extension file link is missing.", applicationFilePath);
+                throw new FileNotFoundException("The original file link could not be found.", applicationFilePath);
 
             DefaultApplicationLauncher.Open(_record.DefaultApplicationPath, applicationFilePath);
             SaveAccessEvent("Access granted", "Completed");
@@ -84,7 +90,8 @@ public partial class AccessPromptWindow : Window
         }
         catch (Exception exception)
         {
-            ErrorText.Text = "LAUNCH FAILED // " + exception.Message;
+            ShowError("The password is correct, but the original application could not open the file. " +
+                      exception.Message);
         }
     }
 
@@ -101,7 +108,7 @@ public partial class AccessPromptWindow : Window
         }
         catch (Exception exception)
         {
-            ErrorText.Text = "APP NOT AVAILABLE // " + exception.Message;
+            ShowError("The original application could not be started. " + exception.Message);
             return false;
         }
     }
@@ -122,6 +129,8 @@ public partial class AccessPromptWindow : Window
 
     private void TogglePassword_Click(object sender, RoutedEventArgs e)
     {
+        ClearError();
+
         if (VisiblePasswordBox.Visibility == Visibility.Visible)
         {
             try
@@ -139,6 +148,7 @@ public partial class AccessPromptWindow : Window
             FilePasswordBox.Visibility = Visibility.Visible;
             TogglePasswordButton.Content = "SHOW";
             FilePasswordBox.Focus();
+            Keyboard.Focus(FilePasswordBox);
             return;
         }
 
@@ -147,10 +157,19 @@ public partial class AccessPromptWindow : Window
         VisiblePasswordBox.Visibility = Visibility.Visible;
         TogglePasswordButton.Content = "HIDE";
         VisiblePasswordBox.Focus();
+        Keyboard.Focus(VisiblePasswordBox);
         VisiblePasswordBox.CaretIndex = VisiblePasswordBox.Text.Length;
     }
 
-    private void VisiblePasswordBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    private void FilePasswordBox_PasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_syncingPassword)
+            ClearError();
+    }
+
+    private void VisiblePasswordBox_TextChanged(
+        object sender,
+        System.Windows.Controls.TextChangedEventArgs e)
     {
         if (_syncingPassword || VisiblePasswordBox.Visibility != Visibility.Visible)
             return;
@@ -164,6 +183,57 @@ public partial class AccessPromptWindow : Window
         {
             _syncingPassword = false;
         }
+
+        ClearError();
+    }
+
+    private void ClearPasswordInputs()
+    {
+        try
+        {
+            _syncingPassword = true;
+            FilePasswordBox.Clear();
+            VisiblePasswordBox.Clear();
+        }
+        finally
+        {
+            _syncingPassword = false;
+        }
+    }
+
+    private void FocusActivePasswordField()
+    {
+        if (VisiblePasswordBox.Visibility == Visibility.Visible)
+        {
+            VisiblePasswordBox.Focus();
+            Keyboard.Focus(VisiblePasswordBox);
+            VisiblePasswordBox.CaretIndex = VisiblePasswordBox.Text.Length;
+        }
+        else
+        {
+            FilePasswordBox.Focus();
+            Keyboard.Focus(FilePasswordBox);
+        }
+    }
+
+    private void SetPasswordControlsEnabled(bool isEnabled)
+    {
+        FilePasswordBox.IsEnabled = isEnabled;
+        VisiblePasswordBox.IsEnabled = isEnabled;
+        TogglePasswordButton.IsEnabled = isEnabled;
+        UnlockButton.IsEnabled = isEnabled;
+    }
+
+    private void ShowError(string message)
+    {
+        ErrorText.Text = message;
+        ErrorPanel.Visibility = Visibility.Visible;
+    }
+
+    private void ClearError()
+    {
+        ErrorText.Text = string.Empty;
+        ErrorPanel.Visibility = Visibility.Collapsed;
     }
 
     private void PasswordBox_KeyDown(object sender, KeyEventArgs e)
@@ -187,6 +257,12 @@ public partial class AccessPromptWindow : Window
             Close();
             e.Handled = true;
         }
+    }
+
+    private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton == MouseButton.Left && e.ButtonState == MouseButtonState.Pressed)
+            DragMove();
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)
