@@ -26,96 +26,48 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <Grid Grid.Row="0" Grid.ColumnSpan="2" Background="{DynamicResource PanelBackground}"
-              MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="17,0,0,0">
-                <Border Width="23" Height="23" CornerRadius="6"
-                        Background="{DynamicResource AccentBrush}">
-                    <TextBlock Text="K" FontSize="15" FontWeight="Bold"
-                               Foreground="#09251F" HorizontalAlignment="Center"
-                               VerticalAlignment="Center"/>
-                </Border>
-                <TextBlock Text="KEEPER" FontSize="11" FontWeight="Bold"
-                           Foreground="{DynamicResource TextPrimary}"
-                           VerticalAlignment="Center" Margin="9,0,0,0"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
-                        Margin="0,0,7,0">
-                <Button x:Name="MinimizeWindowButton" Content="&#xE921;"
-                        FontFamily="Segoe MDL2 Assets" FontSize="10"
-                        Width="42" Height="32" Padding="0"
-                        Background="Transparent" BorderBrush="Transparent"
-                        Foreground="{DynamicResource TextMuted}"
-                        Click="MinimizeWindow_Click" ToolTip="Minimize"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button.Template>
-                        <ControlTemplate TargetType="{x:Type Button}">
-                            <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
-                                    CornerRadius="6">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="ButtonSurface" Property="Background"
-                                            Value="{DynamicResource CardRaised}"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-                <Button x:Name="MaximizeRestoreButton" Content="&#xE922;"
-                        FontFamily="Segoe MDL2 Assets" FontSize="10"
-                        Width="42" Height="32" Padding="0"
-                        Background="Transparent" BorderBrush="Transparent"
-                        Foreground="{DynamicResource TextMuted}"
-                        Click="MaximizeRestoreWindow_Click" ToolTip="Maximize"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button.Template>
-                        <ControlTemplate TargetType="{x:Type Button}">
-                            <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
-                                    CornerRadius="6">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="ButtonSurface" Property="Background"
-                                            Value="{DynamicResource CardRaised}"/>
-                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-                <Button Content="&#xE8BB;" FontFamily="Segoe MDL2 Assets" FontSize="10"
-                        Width="44" Height="32" Padding="0" Margin="2,0,0,0"
-                        Background="Transparent" BorderBrush="Transparent"
-                        Foreground="{DynamicResource TextMuted}"
-                        Click="CloseWindow_Click" ToolTip="Close"
-                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                    <Button.Template>
-                        <ControlTemplate TargetType="{x:Type Button}">
-                            <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
-                                    CornerRadius="6">
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="ButtonSurface" Property="Background" Value="#D92D3A"/>
-                                    <Setter Property="Foreground" Value="#FFFFFF"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-            </StackPanel>
-            <Border VerticalAlignment="Bottom" Height="1"
-                    Background="{DynamicResource LineBrush}" Opacity="0.8"/>
-        </Grid>
+        <Border Grid.Row="0" Grid.ColumnSpan="2"
+                Background="{DynamicResource ChromeBackground}"
+                BorderBrush="{DynamicResource ChromeBorder}"
+                BorderThickness="0,0,0,1">
+            <Grid MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                    <Border Width="24" Height="24" CornerRadius="7"
+                            Background="{DynamicResource AccentBrush}">
+                        <TextBlock Text="K" FontSize="15" FontWeight="Bold"
+                                   Foreground="{DynamicResource ChromeBadgeForeground}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="KEEPER" FontSize="11" FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimary}"
+                               VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    <Border Width="1" Height="14" Background="{DynamicResource ChromeBorder}"
+                            Margin="13,0,0,0"/>
+                    <TextBlock Text="WORKSPACE" FontSize="9" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextMuted}"
+                               VerticalAlignment="Center" Margin="13,0,0,0"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                    <Button x:Name="MinimizeWindowButton" Content="&#xE921;"
+                            Style="{StaticResource TitleBarButton}"
+                            Click="MinimizeWindow_Click" ToolTip="Minimize"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                    <Button x:Name="MaximizeRestoreButton" Content="&#xE922;"
+                            Style="{StaticResource TitleBarButton}"
+                            Click="MaximizeRestoreWindow_Click" ToolTip="Maximize"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                    <Button Content="&#xE8BB;"
+                            Style="{StaticResource TitleBarCloseButton}"
+                            Click="CloseWindow_Click" ToolTip="Close"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                </StackPanel>
+            </Grid>
+        </Border>
 
         <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource PanelBackground}"
                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
@@ -543,28 +495,210 @@
                 <!-- SETTINGS -->
                 <TabItem>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Margin="0,4,0,16">
-                            <Border Style="{StaticResource CardSurface}" Padding="22" MaxWidth="760"
-                                    HorizontalAlignment="Left">
-                                <StackPanel>
-                                    <TextBlock Text="APPEARANCE" Foreground="{DynamicResource AccentBrush}"
-                                               FontSize="10" FontWeight="Bold"/>
-                                    <TextBlock Text="Theme" Style="{StaticResource SectionTitle}"
-                                               Margin="0,14,0,8"/>
-                                    <Button x:Name="ThemeButton" Content="Switch theme"
-                                            Click="ToggleTheme_Click" HorizontalAlignment="Left"
-                                            MinWidth="190" MinHeight="44" Padding="18,10"/>
-                                </StackPanel>
+                        <StackPanel Margin="0,4,0,20">
+                            <Border CornerRadius="16" Padding="24" Margin="0,0,0,18"
+                                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                        <GradientStop Color="{DynamicResource HeroStartColor}" Offset="0"/>
+                                        <GradientStop Color="{DynamicResource HeroEndColor}" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                                <Grid>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,150,0">
+                                        <TextBlock Text="PREFERENCES" Foreground="{DynamicResource AccentBrush}"
+                                                   FontSize="10" FontWeight="Bold" Margin="0,0,0,9"/>
+                                        <TextBlock Text="Make KEEPER feel like yours."
+                                                   FontSize="25" FontWeight="Bold"
+                                                   Foreground="{DynamicResource TextPrimary}"/>
+                                        <TextBlock Text="Choose the appearance that works best for your workspace."
+                                                   Foreground="{DynamicResource TextMuted}" FontSize="12"
+                                                   Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                    <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            CornerRadius="12" Padding="15,12"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       FontSize="18" VerticalAlignment="Center"/>
+                                            <TextBlock Text="SETTINGS" Foreground="{DynamicResource TextPrimary}"
+                                                       FontSize="10" FontWeight="Bold"
+                                                       VerticalAlignment="Center" Margin="9,0,0,0"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
                             </Border>
 
-                            <Border Style="{StaticResource CardSurface}" Margin="0,18,0,0"
-                                    Padding="18" MaxWidth="760" HorizontalAlignment="Left">
-                                <StackPanel>
-                                    <TextBlock Text="SECURITY STATUS" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="Double-clicking a .KEEPER file shows the password prompt after you approve the .KEEPER association. Opening its original-extension link from inside Word, Excel, PDF readers, other apps, or direct file APIs is not intercepted. File contents are not encrypted."
-                                               Foreground="{DynamicResource TextMuted}" FontSize="12"
-                                               TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                </StackPanel>
+                            <Border Style="{StaticResource CardSurface}" Padding="22">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="APPEARANCE" Foreground="{DynamicResource AccentBrush}"
+                                                   FontSize="10" FontWeight="Bold"/>
+                                        <TextBlock Text="Choose your theme" Style="{StaticResource SectionTitle}"
+                                                   Margin="0,7,0,4"/>
+                                        <TextBlock Text="Your choice is saved automatically and used the next time KEEPER opens."
+                                                   Style="{StaticResource SupportingText}"/>
+                                    </StackPanel>
+                                    <Grid Grid.Row="1" Margin="0,18,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Button x:Name="LightThemeOption" Grid.Column="0"
+                                                Style="{StaticResource ThemeOptionButton}"
+                                                Click="SelectLightTheme_Click" Margin="0,0,7,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="76" Height="68" CornerRadius="9"
+                                                        Background="#F3F6FA" BorderBrush="#D8E1EB"
+                                                        BorderThickness="1" Padding="6">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="9"/>
+                                                            <RowDefinition Height="*"/>
+                                                        </Grid.RowDefinitions>
+                                                        <Border Background="#EAF0F6" CornerRadius="3">
+                                                            <Border Width="25" Height="3" Background="#168F7D"
+                                                                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                                    Margin="6,0,0,0"/>
+                                                        </Border>
+                                                        <Grid Grid.Row="1" Margin="0,5,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="15"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Background="#EAF0F6" CornerRadius="2" Margin="0,0,3,0"/>
+                                                            <StackPanel Grid.Column="1">
+                                                                <Border Height="13" Background="#FFFFFF" CornerRadius="2"
+                                                                        Margin="0,0,0,3"/>
+                                                                <Border Height="13" Background="#FFFFFF" CornerRadius="2"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Grid>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,8,0">
+                                                    <TextBlock Text="Light theme" FontSize="14" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimary}"/>
+                                                    <TextBlock Text="Bright surfaces and calm contrast"
+                                                               Style="{StaticResource SupportingText}" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <Border x:Name="LightThemeSelectedBadge" Grid.Column="2"
+                                                        Visibility="Collapsed" CornerRadius="6"
+                                                        Background="{DynamicResource AccentBrush}"
+                                                        Padding="8,5" VerticalAlignment="Center">
+                                                    <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold"
+                                                               Foreground="{DynamicResource ChromeBadgeForeground}"/>
+                                                </Border>
+                                            </Grid>
+                                        </Button>
+
+                                        <Button x:Name="DarkThemeOption" Grid.Column="1"
+                                                Style="{StaticResource ThemeOptionButton}"
+                                                Click="SelectDarkTheme_Click" Margin="7,0,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="76" Height="68" CornerRadius="9"
+                                                        Background="#0B1411" BorderBrush="#234333"
+                                                        BorderThickness="1" Padding="6">
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="9"/>
+                                                            <RowDefinition Height="*"/>
+                                                        </Grid.RowDefinitions>
+                                                        <Border Background="#14271E" CornerRadius="3">
+                                                            <Border Width="25" Height="3" Background="#55F59A"
+                                                                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                                    Margin="6,0,0,0"/>
+                                                        </Border>
+                                                        <Grid Grid.Row="1" Margin="0,5,0,0">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="15"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Background="#14271E" CornerRadius="2" Margin="0,0,3,0"/>
+                                                            <StackPanel Grid.Column="1">
+                                                                <Border Height="13" Background="#0E1B16" CornerRadius="2"
+                                                                        Margin="0,0,0,3"/>
+                                                                <Border Height="13" Background="#0E1B16" CornerRadius="2"/>
+                                                            </StackPanel>
+                                                        </Grid>
+                                                    </Grid>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,8,0">
+                                                    <TextBlock Text="Dark theme" FontSize="14" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimary}"/>
+                                                    <TextBlock Text="Deep surfaces and focused contrast"
+                                                               Style="{StaticResource SupportingText}" Margin="0,4,0,0"/>
+                                                </StackPanel>
+                                                <Border x:Name="DarkThemeSelectedBadge" Grid.Column="2"
+                                                        Visibility="Collapsed" CornerRadius="6"
+                                                        Background="{DynamicResource AccentBrush}"
+                                                        Padding="8,5" VerticalAlignment="Center">
+                                                    <TextBlock Text="ACTIVE" FontSize="9" FontWeight="Bold"
+                                                               Foreground="{DynamicResource ChromeBadgeForeground}"/>
+                                                </Border>
+                                            </Grid>
+                                        </Button>
+                                    </Grid>
+                                </Grid>
+                            </Border>
+
+                            <Border Style="{StaticResource CardSurface}" Margin="0,18,0,0" Padding="22">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="FILE PROTECTION" Foreground="{DynamicResource AccentBrush}"
+                                                   FontSize="10" FontWeight="Bold"/>
+                                        <TextBlock Text="Understand how KEEPER works"
+                                                   Style="{StaticResource SectionTitle}" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                    <Grid Grid.Row="1" Margin="0,16,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" CornerRadius="10" Padding="16"
+                                                Background="{DynamicResource CardRaised}"
+                                                Margin="0,0,7,0">
+                                            <StackPanel>
+                                                <TextBlock Text="Password prompt" FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}"/>
+                                                <TextBlock Text="Double-clicking a .KEEPER file opens KEEPER after you approve its Windows file association."
+                                                           Style="{StaticResource SupportingText}" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Grid.Column="1" CornerRadius="10" Padding="16"
+                                                Background="{DynamicResource CardRaised}"
+                                                Margin="7,0,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="File contents" FontSize="13"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}"/>
+                                                <TextBlock Text="KEEPER does not encrypt file contents. Existing original-extension links and direct file access may bypass the password prompt."
+                                                           Style="{StaticResource SupportingText}" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Grid>
                             </Border>
                         </StackPanel>
                     </ScrollViewer>
