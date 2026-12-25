@@ -2,11 +2,12 @@
 
 ## Storage location
 
-- Settings and activity history: \`Desktop\KEEPER\`.
-- Password records: \`Desktop\KEEPER\Protection\`.
-- Diagnostic logs: \`Desktop\KEEPER\Logs\`.
-- Hidden hard-link aliases used for protected \`.KEEPER\` files: \`Desktop\KEEPER\Aliases\`.
-- Existing data from the former \`%LOCALAPPDATA%\Keeper\` location is migrated as KEEPER-owned data. This does not grant permission to modify unrelated Windows settings.
+- Settings and activity history: `%LOCALAPPDATA%\\Keeper\\`.
+- Password records: `%LOCALAPPDATA%\\Keeper\\Protection\\`.
+- Diagnostic logs: `%LOCALAPPDATA%\\Keeper\\Logs\\`.
+- New hidden hard-link aliases used for protected `.KEEPER` files: `%LOCALAPPDATA%\\Keeper\\Aliases\\`.
+- On the first launch after the storage-path update, ordinary data is copied back from `Desktop\\KEEPER\\` and byte-verified before the old copies are removed. Conflicting LocalAppData files are backed up under `MigrationBackups`.
+- Existing alias directories under `Desktop\\KEEPER\\Aliases\\` are deliberately retained until their corresponding protected-file records are removed. These directories contain hard links and must not be copied as ordinary files because doing so would break their relationship to the protected files.
 
 ## Explicit user consent for Windows integration
 
@@ -35,7 +36,7 @@ The per-user registry location is deliberate: Windows documents that \`HKEY_CURR
 
 - File data is never rewritten, encrypted, or converted by the password workflow.
 - In \`.KEEPER\` mode, the original file is renamed by replacing its extension with \`.KEEPER\`; a hidden hard link is created under \`Desktop\KEEPER\Aliases\` so the saved original application can open/save the same underlying data.
-- The .KEEPER workflow requires the protected file and Desktop folder to be on the same drive.
+- The .KEEPER workflow requires the protected file and LocalAppData folder to be on the same drive for newly created aliases. Existing protected files continue to use their original legacy Desktop alias paths.
 - No registry write occurs until the user accepts the one-time \`.KEEPER\` association confirmation. No association for common document formats is modified.
 - If the user declines the confirmation, protection is canceled before the original file is renamed and before a password record is saved.
 
