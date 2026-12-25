@@ -25,13 +25,13 @@ public partial class App : Application
         }
         catch (Exception exception)
         {
-            var logPath = KeeperDiagnostics.LogException(exception, "MigrateLegacyStorage");
+            var logPath = KeeperDiagnostics.LogException(exception, "MigrateKeeperStorage");
             var logDetails = string.IsNullOrWhiteSpace(logPath)
                 ? string.Empty
                 : Environment.NewLine + Environment.NewLine + "Diagnostic log: " + logPath;
 
             MessageBox.Show(
-                "KEEPER could not safely move its existing data back to LocalAppData. The application has stopped so that no stored passwords or settings are lost.\n\n" +
+                "KEEPER could not safely finish its storage migration. The application has stopped to protect existing settings and protected-file links.\n\n" +
                 exception.Message + logDetails,
                 "KEEPER storage migration failed",
                 MessageBoxButton.OK,
