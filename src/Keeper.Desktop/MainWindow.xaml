@@ -419,11 +419,8 @@
                                                Foreground="{DynamicResource TextMuted}" FontSize="10"
                                                FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
                                     <ComboBox x:Name="TransformMethodComboBox" Grid.Row="1" Grid.Column="1"
-                                              SelectedIndex="0" Height="44" Padding="10,6"
-                                              Background="{DynamicResource InputBackground}"
-                                              Foreground="{DynamicResource TextPrimary}"
-                                              BorderBrush="{DynamicResource LineBrush}"
-                                              FontSize="13" FontWeight="SemiBold"
+                                              Style="{StaticResource TransformComboBoxStyle}"
+                                              SelectedIndex="0"
                                               SelectionChanged="TransformMethodComboBox_SelectionChanged">
                                         <ComboBoxItem Content="Base64"/>
                                         <ComboBoxItem Content="URL"/>
