@@ -587,6 +587,9 @@ public partial class MainWindow : Window
         FileEncryptionStatusText.Text = _fileEncryptionIsEncrypt
             ? "The original file will remain unchanged. KEEPER creates a separate .keeperenc file."
             : "The encrypted source file will remain unchanged. The original filename is restored in the selected folder.";
+        _fileEncryptionSourcePath = string.Empty;
+        FileEncryptionSourcePathText.Text = "No file selected";
+        FileEncryptionSourcePathText.Foreground = (Brush)FindResource("TextMuted");
         FileEncryptionPasswordBox.Clear();
         FileEncryptionConfirmPasswordBox.Clear();
         FileEncryptionPasswordStrengthText.Text = "Password strength: not set";
