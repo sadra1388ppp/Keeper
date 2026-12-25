@@ -1,0 +1,99 @@
+using System.Windows;
+using System.Windows.Input;
+
+namespace Keeper.Desktop.Views;
+
+public partial class AesPasswordDialog : Window
+{
+    private readonly bool _confirmPassword;
+
+    public string Password => PasswordInput.Password;
+
+    public AesPasswordDialog(bool isEncryption)
+    {
+        InitializeComponent();
+
+        _confirmPassword = isEncryption;
+        if (isEncryption)
+        {
+            DialogHeading.Text = "Set an encryption password";
+            DialogDescription.Text = "Choose a password for this text. You will need the same password to decrypt it.";
+            ConfirmPasswordPanel.Visibility = Visibility.Visible;
+            ContinueButton.Content = "Encrypt text";
+            Height = 430;
+        }
+        else
+        {
+            DialogHeading.Text = "Enter your password";
+            DialogDescription.Text = "Enter the password that was used to encrypt this text.";
+            ConfirmPasswordPanel.Visibility = Visibility.Collapsed;
+            ContinueButton.Content = "Decrypt text";
+            Height = 350;
+        }
+    }
+
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        PasswordInput.Focus();
+    }
+
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState == MouseButtonState.Pressed)
+            DragMove();
+    }
+
+    private void PasswordInput_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+
+        e.Handled = true;
+        if (_confirmPassword)
+            ConfirmPasswordInput.Focus();
+        else
+            Continue_Click(this, new RoutedEventArgs());
+    }
+
+    private void ConfirmPasswordInput_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+            return;
+
+        e.Handled = true;
+        Continue_Click(this, new RoutedEventArgs());
+    }
+
+    private void Continue_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(PasswordInput.Password))
+        {
+            ShowError("Enter a password to continue.");
+            PasswordInput.Focus();
+            return;
+        }
+
+        if (_confirmPassword &&
+            !string.Equals(PasswordInput.Password, ConfirmPasswordInput.Password, StringComparison.Ordinal))
+        {
+            ShowError("The passwords do not match. Please try again.");
+            ConfirmPasswordInput.Clear();
+            ConfirmPasswordInput.Focus();
+            return;
+        }
+
+        DialogErrorText.Visibility = Visibility.Collapsed;
+        DialogResult = true;
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        DialogResult = false;
+    }
+
+    private void ShowError(string message)
+    {
+        DialogErrorText.Text = message;
+        DialogErrorText.Visibility = Visibility.Visible;
+    }
+}
