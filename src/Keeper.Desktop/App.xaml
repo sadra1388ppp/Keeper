@@ -197,6 +197,56 @@
                                                   CanContentScroll="True"
                                                   Background="Transparent"
                                                   SnapsToDevicePixels="True">
+                                        <ScrollViewer.Resources>
+                                            <!-- Keep the format list scrollbar visually consistent with KEEPER's active theme. -->
+                                            <Style TargetType="{x:Type ScrollBar}">
+                                                <Setter Property="Width" Value="8"/>
+                                                <Setter Property="Background" Value="Transparent"/>
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="{x:Type ScrollBar}">
+                                                            <Grid Background="Transparent" SnapsToDevicePixels="True">
+                                                                <Border Margin="2"
+                                                                        Background="{DynamicResource InputBackground}"
+                                                                        CornerRadius="4"/>
+                                                                <Track x:Name="PART_Track"
+                                                                       Orientation="{TemplateBinding Orientation}"
+                                                                       IsDirectionReversed="True"
+                                                                       Minimum="{TemplateBinding Minimum}"
+                                                                       Maximum="{TemplateBinding Maximum}"
+                                                                       Value="{TemplateBinding Value}"
+                                                                       ViewportSize="{TemplateBinding ViewportSize}">
+                                                                    <Track.Thumb>
+                                                                        <Thumb MinHeight="32">
+                                                                            <Thumb.Template>
+                                                                                <ControlTemplate TargetType="{x:Type Thumb}">
+                                                                                    <Border x:Name="ThumbSurface"
+                                                                                            Margin="1"
+                                                                                            Background="{DynamicResource LineBrush}"
+                                                                                            CornerRadius="4"/>
+                                                                                    <ControlTemplate.Triggers>
+                                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                                            <Setter TargetName="ThumbSurface"
+                                                                                                    Property="Background"
+                                                                                                    Value="{DynamicResource AccentStrongBrush}"/>
+                                                                                        </Trigger>
+                                                                                        <Trigger Property="IsDragging" Value="True">
+                                                                                            <Setter TargetName="ThumbSurface"
+                                                                                                    Property="Background"
+                                                                                                    Value="{DynamicResource AccentBrush}"/>
+                                                                                        </Trigger>
+                                                                                    </ControlTemplate.Triggers>
+                                                                                </ControlTemplate>
+                                                                            </Thumb.Template>
+                                                                        </Thumb>
+                                                                    </Track.Thumb>
+                                                                </Track>
+                                                            </Grid>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ScrollViewer.Resources>
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                                     </ScrollViewer>
                                 </Border>
