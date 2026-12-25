@@ -20,7 +20,7 @@ The `.keeperenc` format uses the versioned `KPRF0001` header. Keep the original 
 
 - Select an existing file in **Protect File** and set a password.
 - KEEPER stores a salted PBKDF2 password verifier and remembers the file's normal desktop application.
-- All KEEPER settings, activity history, password records, and diagnostic logs are stored under \`Desktop\KEEPER\`. Existing data from the old LocalAppData location is migrated only as part of KEEPER's own data migration.
+- KEEPER settings, activity history, password records, and diagnostic logs are stored under `%LOCALAPPDATA%\\Keeper`. On the first launch after this update, ordinary data is copied back from `Desktop\\KEEPER` and verified before its old copy is removed. Existing hard-link alias folders under `Desktop\\KEEPER\\Aliases` are deliberately left in place until their protected-file records are removed; copying those aliases as ordinary files would break their links to the protected files.
 - By default, KEEPER replaces the original filename extension with \`.KEEPER\` (for example, \`report.docx\` becomes \`report.KEEPER\`). This changes only the filename extension; it does not convert or encrypt the file contents. KEEPER creates a hidden same-volume hard link with the original extension so the saved application can still open and save the same underlying file.
 - Before the first \`.KEEPER\` protection, KEEPER asks for permission to add one per-user Windows file association for the custom \`.KEEPER\` extension. This affects only \`.KEEPER\` files and never changes the default app for \`.docx\`, \`.pdf\`, or other original file types. The KEEPER icon is used for \`.KEEPER\` files.
 - If the user declines, KEEPER makes no file-association change and cancels that protection operation.
@@ -35,7 +35,7 @@ The password prompt appears when a protected \`.KEEPER\` file is opened through 
 
 Windows can have a user-selected \`UserChoice\` for an extension. If another application is already selected for \`.KEEPER\`, KEEPER will not overwrite that choice; the user must decide how Windows should open that custom extension.
 
-The `.KEEPER` workflow requires the protected file and Desktop folder to be on the same drive because KEEPER stores its original-extension hard link under `Desktop\KEEPER\Aliases`. Files on another drive must be moved to the Desktop drive before they can use the `.KEEPER` double-click workflow.
+The `.KEEPER` workflow requires the protected file and the LocalAppData folder to be on the same drive because KEEPER stores its original-extension hard link under `%LOCALAPPDATA%\\Keeper\\Aliases`. Files on another drive must be moved to the LocalAppData drive before they can use the `.KEEPER` double-click workflow. Existing protected files keep using their original Desktop alias paths until their protection is removed.
 
 True system-wide enforcement while leaving file contents unchanged requires a Windows file-system minifilter driver and a companion service. Those components are not part of this build.
 
