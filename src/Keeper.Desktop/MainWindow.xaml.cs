@@ -543,12 +543,43 @@ public partial class MainWindow : Window
         RefreshDashboard();
     }
 
-    private void ToggleTheme_Click(object sender, RoutedEventArgs e)
+    private void SelectLightTheme_Click(object sender, RoutedEventArgs e)
     {
-        _settings.IsDarkTheme = !_settings.IsDarkTheme;
+        SetTheme(false);
+    }
+
+    private void SelectDarkTheme_Click(object sender, RoutedEventArgs e)
+    {
+        SetTheme(true);
+    }
+
+    private void SetTheme(bool isDarkTheme)
+    {
+        if (_settings.IsDarkTheme == isDarkTheme)
+        {
+            UpdateThemeSelection();
+            return;
+        }
+
+        _settings.IsDarkTheme = isDarkTheme;
         ApplyTheme();
         _dataStore.SaveSettings(_settings);
-        SetStatus(_settings.IsDarkTheme ? "Dark theme enabled." : "Light theme enabled.");
+        SetStatus(isDarkTheme ? "Dark theme enabled." : "Light theme enabled.");
+    }
+
+    private void UpdateThemeSelection()
+    {
+        LightThemeOption.Style = (Style)FindResource(
+            _settings.IsDarkTheme ? "ThemeOptionButton" : "ThemeOptionSelected");
+        DarkThemeOption.Style = (Style)FindResource(
+            _settings.IsDarkTheme ? "ThemeOptionSelected" : "ThemeOptionButton");
+
+        LightThemeSelectedBadge.Visibility = _settings.IsDarkTheme
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        DarkThemeSelectedBadge.Visibility = _settings.IsDarkTheme
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void ClearHistory_Click(object sender, RoutedEventArgs e)
@@ -634,7 +665,14 @@ public partial class MainWindow : Window
             SetBrush("WarningBrush", "#F3C66B");
             SetColor("HeroStartColor", "#0B1C13");
             SetColor("HeroEndColor", "#123523");
-            ThemeButton.Content = "Switch to light theme";
+            SetBrush("ChromeBackground", "#0A1411");
+            SetBrush("ChromeBorder", "#234333");
+            SetBrush("ChromeButtonForeground", "#8EA99A");
+            SetBrush("ChromeButtonHoverForeground", "#E8F5EC");
+            SetBrush("ChromeButtonHoverBackground", "#14271E");
+            SetBrush("ChromeCloseHoverBackground", "#B42332");
+            SetBrush("ChromeCloseHoverForeground", "#FFFFFF");
+            SetBrush("ChromeBadgeForeground", "#061B13");
         }
         else
         {
@@ -653,8 +691,17 @@ public partial class MainWindow : Window
             SetBrush("WarningBrush", "#A96A1F");
             SetColor("HeroStartColor", "#E5EFF1");
             SetColor("HeroEndColor", "#D8E8F0");
-            ThemeButton.Content = "Switch to dark theme";
+            SetBrush("ChromeBackground", "#EAF0F6");
+            SetBrush("ChromeBorder", "#D8E1EB");
+            SetBrush("ChromeButtonForeground", "#65768B");
+            SetBrush("ChromeButtonHoverForeground", "#17263A");
+            SetBrush("ChromeButtonHoverBackground", "#FFFFFF");
+            SetBrush("ChromeCloseHoverBackground", "#FCE8E8");
+            SetBrush("ChromeCloseHoverForeground", "#B42332");
+            SetBrush("ChromeBadgeForeground", "#06251F");
         }
+
+        UpdateThemeSelection();
     }
 
     private static void SetBrush(string key, string color)
