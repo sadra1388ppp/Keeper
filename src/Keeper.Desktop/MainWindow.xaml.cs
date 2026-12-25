@@ -71,7 +71,7 @@ public partial class MainWindow : Window
             return;
 
         var isMaximized = WindowState == WindowState.Maximized;
-        MaximizeRestoreButton.Content = isMaximized ? "\\uE923" : "\\uE922";
+        MaximizeRestoreButton.Content = isMaximized ? char.ConvertFromUtf32(0xE923) : char.ConvertFromUtf32(0xE922);
         MaximizeRestoreButton.ToolTip = isMaximized ? "Restore" : "Maximize";
     }
 
