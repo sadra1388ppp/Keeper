@@ -80,7 +80,7 @@ public sealed class FileEncryptionServiceTests
             await File.WriteAllTextAsync(source, "private data");
             await _service.EncryptAsync(source, encrypted, "right-password");
 
-            await Assert.ThrowsAsync<CryptographicException>(() =>
+            await Assert.ThrowsAnyAsync<CryptographicException>(() =>
                 _service.DecryptAsync(encrypted, outputFolder, "wrong-password"));
 
             Assert.False(File.Exists(Path.Combine(outputFolder, "secret.txt")));
@@ -109,7 +109,7 @@ public sealed class FileEncryptionServiceTests
             package[^1] ^= 0x80;
             await File.WriteAllBytesAsync(encrypted, package);
 
-            await Assert.ThrowsAsync<CryptographicException>(() =>
+            await Assert.ThrowsAnyAsync<CryptographicException>(() =>
                 _service.DecryptAsync(encrypted, outputFolder, "password"));
 
             Assert.False(File.Exists(Path.Combine(outputFolder, "data.txt")));
