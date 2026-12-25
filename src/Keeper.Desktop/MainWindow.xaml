@@ -398,7 +398,6 @@
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/>
@@ -423,15 +422,10 @@
                                               SelectedIndex="0"
                                               SelectionChanged="TransformMethodComboBox_SelectionChanged">
                                         <ComboBoxItem Content="Base64"/>
-                                        <ComboBoxItem Content="URL"/>
                                         <ComboBoxItem Content="Hex"/>
                                         <ComboBoxItem Content="Base32"/>
                                         <ComboBoxItem Content="Base58"/>
-                                        <ComboBoxItem Content="HTML"/>
                                         <ComboBoxItem Content="Binary"/>
-                                        <ComboBoxItem Content="ROT13"/>
-                                        <ComboBoxItem Content="JSON Escape"/>
-                                        <ComboBoxItem Content="JWT"/>
                                         <ComboBoxItem Content="AES-256-GCM"/>
                                     </ComboBox>
                                     <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal"
@@ -449,31 +443,6 @@
                                                Foreground="{DynamicResource TextMuted}" FontSize="11"
                                                Margin="0,12,0,0" TextWrapping="Wrap"/>
 
-                                    <Border x:Name="TransformSecretPanel" Grid.Row="3" Grid.ColumnSpan="4"
-                                            Visibility="Collapsed" Margin="0,13,0,0" Padding="12"
-                                            Background="{DynamicResource InputBackground}"
-                                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                                            CornerRadius="9">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="260"/>
-                                                <ColumnDefinition Width="*"/>
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock x:Name="TransformSecretLabel" Text="SECRET"
-                                                       Foreground="{DynamicResource AccentBrush}"
-                                                       FontSize="10" FontWeight="Bold"
-                                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                            <PasswordBox x:Name="TransformSecretBox" Grid.Column="1"
-                                                         Height="40" Padding="11,7"
-                                                         VerticalContentAlignment="Center"/>
-                                            <TextBlock x:Name="TransformSecretHintText" Grid.Column="2"
-                                                       Text="Use the same secret to verify the result."
-                                                       Foreground="{DynamicResource TextMuted}"
-                                                       FontSize="10" TextWrapping="Wrap"
-                                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
-                                        </Grid>
-                                    </Border>
                                 </Grid>
                             </Border>
 
@@ -551,12 +520,6 @@
                                     <TextBlock x:Name="TransformStatusText" Text="Ready."
                                                Foreground="{DynamicResource TextPrimary}" FontSize="11"
                                                TextWrapping="Wrap"/>
-                                    <TextBlock Text="Base64, URL, Hex, Base32, Base58, HTML, Binary and ROT13 are encodings, not encryption. JWT is signed, not encrypted. AES-256-GCM provides authenticated text encryption."
-                                               Foreground="{DynamicResource TextMuted}" FontSize="10"
-                                               TextWrapping="Wrap" Margin="0,7,0,0"/>
-                                    <TextBlock Text="Shortcuts: Ctrl+Enter Encode / Encrypt · Ctrl+Shift+Enter Decode / Decrypt · Ctrl+L Clear · Ctrl+Shift+C Copy"
-                                               Foreground="{DynamicResource TextMuted}" FontSize="10"
-                                               TextWrapping="Wrap" Margin="0,7,0,0"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
