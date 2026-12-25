@@ -78,6 +78,7 @@ public sealed class FileEncryptionService
                 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
             long sourceLength = input.Length;
+            DateTime sourceWriteTimeUtc = File.GetLastWriteTimeUtc(source);
             var metadata = new FileMetadata(originalFileName, sourceLength);
             byte[] metadataBytes = JsonSerializer.SerializeToUtf8Bytes(metadata);
             if (metadataBytes.Length is 0 or > MaxMetadataSize)
@@ -134,8 +135,12 @@ public sealed class FileEncryptionService
                     progress?.Report(new FileEncryptionProgress(processed, sourceLength));
                 }
 
-                if (processed != sourceLength || input.Length != sourceLength)
+                if (processed != sourceLength ||
+                    input.Length != sourceLength ||
+                    File.GetLastWriteTimeUtc(source) != sourceWriteTimeUtc)
+                {
                     throw new IOException("The source file changed while it was being encrypted.");
+                }
 
                 byte[] finalPayload = new byte[16];
                 BinaryPrimitives.WriteInt64BigEndian(finalPayload.AsSpan(0, 8), processed);
@@ -198,6 +203,8 @@ public sealed class FileEncryptionService
                 source, FileMode.Open, FileAccess.Read, FileShare.Read,
                 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
+            long encryptedSourceLength = input.Length;
+            DateTime encryptedSourceWriteTimeUtc = File.GetLastWriteTimeUtc(source);
             byte[] header = new byte[HeaderSize];
             await ReadExactlyAsync(input, header, cancellationToken);
             if (!header.AsSpan(0, Magic.Length).SequenceEqual(Magic))
@@ -330,6 +337,12 @@ public sealed class FileEncryptionService
                     byte[] trailingByte = new byte[1];
                     if (await input.ReadAsync(trailingByte, cancellationToken) != 0)
                         throw new InvalidDataException("The encrypted file contains unexpected trailing data.");
+
+                    if (input.Length != encryptedSourceLength ||
+                        File.GetLastWriteTimeUtc(source) != encryptedSourceWriteTimeUtc)
+                    {
+                        throw new InvalidDataException("The encrypted source file changed during decryption.");
+                    }
 
                     completed = true;
                 }
