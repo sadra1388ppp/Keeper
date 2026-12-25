@@ -344,11 +344,26 @@ public partial class MainWindow : Window
         {
             if (_protectionStore.Remove(selected.FilePath))
             {
+                // Keep the restored source path in the protection form. Previously this
+                // field still pointed at the now-renamed .KEEPER path, so Protect tried
+                // to register a file that no longer existed after an unprotect operation.
+                var restoredFilePath = selected.KeepOriginalExtension
+                    ? selected.FilePath
+                    : selected.OriginalFilePath;
+
                 AddHistory("Unlock file", selected.FileName, "Removed");
 
                 ReloadProtectedFiles();
-                SetStatus("File password record removed.");
-                ProtectResultText.Text = "The KEEPER password record was removed. The original contents were left unchanged.";
+                ProtectedFilesList.SelectedItem = null;
+                SelectedFilePath.Text = File.Exists(restoredFilePath)
+                    ? restoredFilePath
+                    : string.Empty;
+                ProtectPassword.Clear();
+                ConfirmProtectPassword.Clear();
+                PasswordStrengthText.Text = "Password strength: not set";
+
+                SetStatus("File password record removed. The original file is ready to protect again.");
+                ProtectResultText.Text = "Password removed. The original filename and extension have been restored. You can set a new password for this file now.";
             }
         }
         catch (Exception exception)

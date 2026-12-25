@@ -115,6 +115,51 @@ public sealed class FileProtectionStoreTests : IDisposable
     }
 
     [Fact]
+    public void Protect_Remove_ProtectAgain_AllowsTheSameFileToBeProtectedRepeatedly()
+    {
+        var originalPath = Path.Combine(_root, "reusable.docx");
+        var policyPath = Path.Combine(_root, "repeat-protection-policy");
+        var originalBytes = new byte[] { 1, 3, 5, 7, 9, 11, 13, 255 };
+        File.WriteAllBytes(originalPath, originalBytes);
+
+        var store = new FileProtectionStore(policyPath);
+
+        var firstRecord = store.Protect(
+            originalPath,
+            "First password!23",
+            _fakeApplicationPath);
+
+        Assert.Single(store.GetAll());
+        Assert.True(File.Exists(firstRecord.FilePath));
+        Assert.False(File.Exists(originalPath));
+
+        Assert.True(store.Remove(firstRecord.FilePath));
+        Assert.Empty(store.GetAll());
+        Assert.Null(store.Find(originalPath));
+        Assert.True(File.Exists(originalPath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(originalPath));
+
+        var secondRecord = store.Protect(
+            originalPath,
+            "Second password!45",
+            _fakeApplicationPath);
+
+        var onlyRecord = Assert.Single(store.GetAll());
+        Assert.Equal(secondRecord.FilePath, onlyRecord.FilePath);
+        Assert.NotEqual(firstRecord.SaltBase64, secondRecord.SaltBase64);
+        Assert.True(store.Verify(secondRecord, "Second password!45"));
+        Assert.False(store.Verify(secondRecord, "First password!23"));
+        Assert.False(File.Exists(originalPath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(secondRecord.FilePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(secondRecord.OpenFilePath));
+
+        Assert.True(store.Remove(secondRecord.FilePath));
+        Assert.Empty(store.GetAll());
+        Assert.True(File.Exists(originalPath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(originalPath));
+    }
+
+    [Fact]
     public void Protect_WhenKeeperTargetAlreadyExists_LeavesBothFilesUntouched()
     {
         var originalPath = Path.Combine(_root, "collision.docx");
