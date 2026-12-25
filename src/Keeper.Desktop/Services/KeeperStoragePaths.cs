@@ -2,7 +2,7 @@ namespace Keeper.Desktop.Services;
 
 /// <summary>
 /// Stores KEEPER's persistent application data under the current user's LocalAppData folder.
-/// Legacy protected-file hard-link aliases remain under the renamed Desktop folder until unprotected.
+/// Legacy protected-file hard-link aliases are moved separately so their NTFS links remain intact.
 /// </summary>
 public static class KeeperStoragePaths
 {
@@ -20,19 +20,14 @@ public static class KeeperStoragePaths
     public static string RenamedDesktopRoot => Path.Combine(GetDesktopDirectory(), RenamedDesktopFolderName);
     public static string RenamedDesktopAliasesRoot => Path.Combine(RenamedDesktopRoot, "Aliases");
 
-    /// <summary>
-    /// Returns KEEPER's ordinary application data from Desktop\KEEPER to LocalAppData\Keeper.
-    /// Existing alias directories stay in place until their protected-file paths are updated.
-    /// </summary>
     public static void MigrateDesktopData()
     {
         MigrateDesktopData(LegacyDesktopRoot, AppDataRoot);
     }
 
     /// <summary>
-    /// Renames the remaining legacy Desktop folder without copying its contents.
-    /// Directory moves preserve existing NTFS hard links used by protected files.
-    /// If both folder names exist, entries are merged without overwriting anything.
+    /// Renames the legacy data folder. If the path is also a Git repository,
+    /// only KEEPER's Aliases directory is moved; the repository root is never renamed.
     /// </summary>
     public static void RenameLegacyDesktopFolder()
     {
@@ -51,30 +46,36 @@ public static class KeeperStoragePaths
 
         if (PathsEqual(sourceRoot, destinationRoot) || !Directory.Exists(sourceRoot))
             return;
+
         if (IsSameOrSubdirectory(destinationRoot, sourceRoot) ||
             IsSameOrSubdirectory(sourceRoot, destinationRoot))
         {
             throw new InvalidOperationException("The old and new Desktop folder paths cannot contain one another.");
         }
 
-        if (!Directory.Exists(destinationRoot) && !File.Exists(destinationRoot))
+        if (IsRepositoryRoot(sourceRoot))
         {
-            Directory.Move(sourceRoot, destinationRoot);
+            // Desktop\Keeper is also a common local clone path. Windows treats
+            // Desktop\Keeper and Desktop\KEEPER as the same directory.
+            // Move only KEEPER-owned aliases; never enumerate or rename the repo.
+            var sourceAliases = Path.Combine(sourceRoot, "Aliases");
+            if (!Directory.Exists(sourceAliases))
+                return;
+
+            var destinationAliases = Path.Combine(destinationRoot, "Aliases");
+            if (File.Exists(destinationRoot))
+                throw new IOException("A file already exists with the new KEEPER data folder name.");
+
+            MoveDirectorySafely(sourceAliases, destinationAliases);
             return;
         }
 
-        if (File.Exists(destinationRoot))
-            throw new IOException("A file already exists with the new KEEPER folder name.");
-
-        MoveDirectoryContentsWithoutOverwrite(sourceRoot, destinationRoot);
-        if (!Directory.EnumerateFileSystemEntries(sourceRoot).Any())
-            Directory.Delete(sourceRoot);
+        MoveDirectorySafely(sourceRoot, destinationRoot);
     }
 
     /// <summary>
     /// Explicit paths allow migration tests without touching the current user's real folders.
-    /// Conflicting LocalAppData files are backed up before the Desktop copy is installed.
-    /// Every migrated file is byte-verified before its Desktop source is deleted.
+    /// If the source is a repository root, only known KEEPER-owned data entries are considered.
     /// </summary>
     public static void MigrateDesktopData(string desktopRoot, string appDataRoot)
     {
@@ -86,16 +87,20 @@ public static class KeeperStoragePaths
         var sourceRoot = Path.GetFullPath(desktopRoot);
         var destinationRoot = Path.GetFullPath(appDataRoot);
 
-        if (PathsEqual(sourceRoot, destinationRoot))
-            return;
-        if (!Directory.Exists(sourceRoot))
+        if (PathsEqual(sourceRoot, destinationRoot) || !Directory.Exists(sourceRoot))
             return;
         if (IsSameOrSubdirectory(destinationRoot, sourceRoot))
             throw new InvalidOperationException("The LocalAppData storage folder cannot be inside the legacy Desktop storage folder.");
         if (IsSameOrSubdirectory(sourceRoot, destinationRoot))
             throw new InvalidOperationException("The legacy Desktop storage folder cannot be inside the LocalAppData storage folder.");
 
+        var isRepository = IsRepositoryRoot(sourceRoot);
         var sourceAliasesRoot = Path.Combine(sourceRoot, "Aliases");
+        var sourceFiles = GetLegacyDataFiles(sourceRoot, sourceAliasesRoot, isRepository);
+
+        if (sourceFiles.Count == 0)
+            return;
+
         Directory.CreateDirectory(destinationRoot);
 
         var backupRoot = Path.Combine(
@@ -103,13 +108,11 @@ public static class KeeperStoragePaths
             "MigrationBackups",
             DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff"));
 
-        var sourceFiles = Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories)
-            .Where(path => !IsSameOrSubdirectory(path, sourceAliasesRoot))
-            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
         foreach (var sourceFile in sourceFiles)
         {
+            if (!File.Exists(sourceFile))
+                continue;
+
             var relativePath = Path.GetRelativePath(sourceRoot, sourceFile);
             var destinationFile = Path.Combine(destinationRoot, relativePath);
             var destinationDirectory = Path.GetDirectoryName(destinationFile)
@@ -152,7 +155,66 @@ public static class KeeperStoragePaths
             }
         }
 
-        CleanupEmptySourceDirectories(sourceRoot, sourceAliasesRoot);
+        if (isRepository)
+            CleanupKnownLegacyDataDirectories(sourceRoot);
+        else
+            CleanupEmptySourceDirectories(sourceRoot, sourceAliasesRoot);
+    }
+
+    private static List<string> GetLegacyDataFiles(
+        string sourceRoot,
+        string sourceAliasesRoot,
+        bool isRepository)
+    {
+        if (!isRepository)
+        {
+            return Directory.EnumerateFiles(sourceRoot, "*", SearchOption.AllDirectories)
+                .Where(path => !IsSameOrSubdirectory(path, sourceAliasesRoot))
+                .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        // Do not recursively enumerate a Git repository. Only inspect the
+        // exact root-level settings/history files and KEEPER-owned data folders.
+        var files = new List<string>();
+        foreach (var fileName in new[] { "settings.json", "activity.json" })
+        {
+            var filePath = Path.Combine(sourceRoot, fileName);
+            if (File.Exists(filePath))
+                files.Add(filePath);
+        }
+
+        foreach (var directoryName in new[] { "Protection", "Logs" })
+        {
+            var directoryPath = Path.Combine(sourceRoot, directoryName);
+            if (Directory.Exists(directoryPath))
+            {
+                files.AddRange(Directory.EnumerateFiles(
+                    directoryPath, "*", SearchOption.AllDirectories));
+            }
+        }
+
+        return files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static void MoveDirectorySafely(string sourceRoot, string destinationRoot)
+    {
+        if (!Directory.Exists(sourceRoot))
+            return;
+
+        if (!Directory.Exists(destinationRoot) && !File.Exists(destinationRoot))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(destinationRoot)!);
+            Directory.Move(sourceRoot, destinationRoot);
+            return;
+        }
+
+        if (File.Exists(destinationRoot))
+            throw new IOException("A file already exists with the new KEEPER data folder name.");
+
+        MoveDirectoryContentsWithoutOverwrite(sourceRoot, destinationRoot);
+        if (!Directory.EnumerateFileSystemEntries(sourceRoot).Any())
+            Directory.Delete(sourceRoot);
     }
 
     private static void MoveDirectoryContentsWithoutOverwrite(string sourceRoot, string destinationRoot)
@@ -185,6 +247,14 @@ public static class KeeperStoragePaths
         }
     }
 
+    private static bool IsRepositoryRoot(string path)
+    {
+        return Directory.Exists(Path.Combine(path, ".git")) ||
+               File.Exists(Path.Combine(path, ".git")) ||
+               File.Exists(Path.Combine(path, "Keeper.sln")) ||
+               File.Exists(Path.Combine(path, "Keeper.csproj"));
+    }
+
     private static string GetLocalAppDataDirectory()
     {
         var localAppDataDirectory = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -201,6 +271,16 @@ public static class KeeperStoragePaths
             throw new InvalidOperationException("Windows did not return a valid Desktop folder path.");
 
         return desktopDirectory;
+    }
+
+    private static void CleanupKnownLegacyDataDirectories(string sourceRoot)
+    {
+        foreach (var directoryName in new[] { "Protection", "Logs" })
+        {
+            var path = Path.Combine(sourceRoot, directoryName);
+            if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any())
+                Directory.Delete(path);
+        }
     }
 
     private static void CleanupEmptySourceDirectories(string sourceRoot, string sourceAliasesRoot)
