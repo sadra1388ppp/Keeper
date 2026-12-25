@@ -132,7 +132,7 @@ public sealed class TextTransformServiceTests
     {
         string encrypted = TextTransformService.Encode("secret text", "AES-256-GCM", "right-password");
 
-        Assert.Throws<CryptographicException>(
+        Assert.ThrowsAny<CryptographicException>(
             () => TextTransformService.Decode(encrypted, "AES-256-GCM", "wrong-password"));
     }
 
@@ -144,7 +144,7 @@ public sealed class TextTransformServiceTests
         package[^1] ^= 0x01;
         string tampered = Convert.ToBase64String(package);
 
-        Assert.Throws<CryptographicException>(
+        Assert.ThrowsAny<CryptographicException>(
             () => TextTransformService.Decode(tampered, "AES-256-GCM", "password"));
     }
 
