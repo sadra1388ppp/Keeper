@@ -224,6 +224,73 @@ public sealed class FileEncryptionServiceTests
         }
     }
 
+    [Fact]
+    public async Task Cancellation_during_encryption_removes_partial_output()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "large.bin");
+            string encrypted = Path.Combine(root, "large.bin.keeperenc");
+            await File.WriteAllBytesAsync(
+                source, RandomNumberGenerator.GetBytes(FileEncryptionService.ChunkSizeBytes * 2));
+
+            using var cancellation = new CancellationTokenSource();
+            var progress = new CancelAfterFirstDataProgress(cancellation);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                _service.EncryptAsync(
+                    source, encrypted, "password", progress, cancellation.Token));
+
+            Assert.True(File.Exists(source));
+            Assert.False(File.Exists(encrypted));
+            Assert.Single(Directory.GetFiles(root));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Cancellation_during_decryption_removes_partial_restored_file()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "large.bin");
+            string encrypted = Path.Combine(root, "large.bin.keeperenc");
+            string outputFolder = Path.Combine(root, "out");
+            Directory.CreateDirectory(outputFolder);
+            await File.WriteAllBytesAsync(
+                source, RandomNumberGenerator.GetBytes(FileEncryptionService.ChunkSizeBytes * 2));
+            await _service.EncryptAsync(source, encrypted, "password");
+
+            using var cancellation = new CancellationTokenSource();
+            var progress = new CancelAfterFirstDataProgress(cancellation);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                _service.DecryptAsync(
+                    encrypted, outputFolder, "password", progress, cancellation.Token));
+
+            Assert.True(File.Exists(encrypted));
+            Assert.Empty(Directory.GetFiles(outputFolder));
+            Assert.Single(Directory.GetFiles(root, "*.keeperenc"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private sealed class CancelAfterFirstDataProgress(CancellationTokenSource cancellation)
+        : IProgress<FileEncryptionProgress>
+    {
+        public void Report(FileEncryptionProgress value)
+        {
+            if (value.BytesProcessed > 0)
+                cancellation.Cancel();
+        }
+    }
+
     private static string CreateTemporaryDirectory()
     {
         string path = Path.Combine(Path.GetTempPath(), "KeeperFileEncryptionTests", Guid.NewGuid().ToString("N"));
