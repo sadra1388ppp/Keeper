@@ -18,6 +18,14 @@
         <SolidColorBrush x:Key="WarningBrush" Color="#F0BE75"/>
         <Color x:Key="HeroStartColor">#17253B</Color>
         <Color x:Key="HeroEndColor">#1B3945</Color>
+        <SolidColorBrush x:Key="ChromeBackground" Color="#0A1411"/>
+        <SolidColorBrush x:Key="ChromeBorder" Color="#234333"/>
+        <SolidColorBrush x:Key="ChromeButtonForeground" Color="#8EA99A"/>
+        <SolidColorBrush x:Key="ChromeButtonHoverForeground" Color="#E8F5EC"/>
+        <SolidColorBrush x:Key="ChromeButtonHoverBackground" Color="#14271E"/>
+        <SolidColorBrush x:Key="ChromeCloseHoverBackground" Color="#B42332"/>
+        <SolidColorBrush x:Key="ChromeCloseHoverForeground" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="ChromeBadgeForeground" Color="#061B13"/>
 
         <Style x:Key="SectionTitle" TargetType="{x:Type TextBlock}">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
@@ -86,6 +94,75 @@
             <Setter Property="Background" Value="{DynamicResource CardRaised}"/>
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+        </Style>
+
+        <Style x:Key="TitleBarButton" TargetType="{x:Type Button}">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource ChromeButtonForeground}"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Width" Value="42"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ChromeButtonSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChromeButtonSurface" Property="Background"
+                                        Value="{DynamicResource ChromeButtonHoverBackground}"/>
+                                <Setter Property="Foreground"
+                                        Value="{DynamicResource ChromeButtonHoverForeground}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ChromeButtonSurface" Property="Opacity" Value="0.72"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ChromeButtonSurface" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TitleBarCloseButton" TargetType="{x:Type Button}"
+               BasedOn="{StaticResource TitleBarButton}">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Margin" Value="2,0,0,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ChromeButtonSurface"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChromeButtonSurface" Property="Background"
+                                        Value="{DynamicResource ChromeCloseHoverBackground}"/>
+                                <Setter Property="Foreground"
+                                        Value="{DynamicResource ChromeCloseHoverForeground}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ChromeButtonSurface" Property="Opacity" Value="0.76"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <Style x:Key="QuietButton" TargetType="{x:Type Button}"
@@ -297,5 +374,48 @@
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         </Style>
+        <Style x:Key="ThemeOptionButton" TargetType="{x:Type Button}"
+               BasedOn="{StaticResource SecondaryButton}">
+            <Setter Property="Background" Value="{DynamicResource CardBackground}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="15"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="ThemeOptionSurface"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="12"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThemeOptionSurface" Property="BorderBrush"
+                                        Value="{DynamicResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ThemeOptionSurface" Property="Opacity" Value="0.82"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ThemeOptionSurface" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ThemeOptionSelected" TargetType="{x:Type Button}"
+               BasedOn="{StaticResource ThemeOptionButton}">
+            <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentStrongBrush}"/>
+        </Style>
+
     </Application.Resources>
 </Application>
