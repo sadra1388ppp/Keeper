@@ -7,7 +7,7 @@
 - Diagnostic logs: `%LOCALAPPDATA%\\Keeper\\Logs\\`.
 - New hidden hard-link aliases used for protected `.KEEPER` files: `%LOCALAPPDATA%\\Keeper\\Aliases\\`.
 - On the first launch after the storage-path update, ordinary data is copied back from `Desktop\\KEEPER\\` and byte-verified before the old copies are removed. Conflicting LocalAppData files are backed up under `MigrationBackups`.
-- Existing alias directories under `Desktop\\KEEPER\\Aliases\\` are deliberately retained until their corresponding protected-file records are removed. These directories contain hard links and must not be copied as ordinary files because doing so would break their relationship to the protected files.
+- The remaining legacy alias directory is renamed to `Desktop\\Keeper Data\\Aliases\\` using directory moves, not file copies. KEEPER updates each saved `OpenFilePath` in its policy database to match the new location. This preserves existing NTFS hard links and the protected-file relationship.
 
 ## Explicit user consent for Windows integration
 
@@ -35,8 +35,8 @@ The per-user registry location is deliberate: Windows documents that \`HKEY_CURR
 ## File and system changes
 
 - File data is never rewritten, encrypted, or converted by the password workflow.
-- In \`.KEEPER\` mode, the original file is renamed by replacing its extension with \`.KEEPER\`; a hidden hard link is created under \`Desktop\KEEPER\Aliases\` so the saved original application can open/save the same underlying data.
-- The .KEEPER workflow requires the protected file and LocalAppData folder to be on the same drive for newly created aliases. Existing protected files continue to use their original legacy Desktop alias paths.
+- In `.KEEPER` mode, the original file is renamed by replacing its extension with `.KEEPER`; a hidden hard link is created under `%LOCALAPPDATA%\\Keeper\\Aliases` so the saved original application can open/save the same underlying data. Existing legacy aliases have been renamed to `Desktop\\Keeper Data\\Aliases` and their saved paths are migrated at startup.
+- The .KEEPER workflow requires the protected file and LocalAppData folder to be on the same drive for newly created aliases. Existing protected files continue to use their migrated `Desktop\\Keeper Data\\Aliases` paths.
 - No registry write occurs until the user accepts the one-time \`.KEEPER\` association confirmation. No association for common document formats is modified.
 - If the user declines the confirmation, protection is canceled before the original file is renamed and before a password record is saved.
 
