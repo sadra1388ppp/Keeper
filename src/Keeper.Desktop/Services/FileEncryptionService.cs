@@ -8,7 +8,7 @@ namespace Keeper.Desktop.Services;
 public sealed record FileEncryptionProgress(long BytesProcessed, long TotalBytes)
 {
     public double Percentage => TotalBytes <= 0
-        ? 100
+        ? 0
         : Math.Clamp(BytesProcessed * 100d / TotalBytes, 0d, 100d);
 }
 
@@ -557,10 +557,30 @@ public sealed class FileEncryptionService
 
     private static void ValidateOriginalFileName(string fileName)
     {
+        int extensionSeparator = fileName.IndexOf('.');
+        string deviceName = (extensionSeparator >= 0
+            ? fileName[..extensionSeparator]
+            : fileName).TrimEnd(' ', '.');
+
+        bool isReservedDeviceName =
+            deviceName.Equals("CON", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("AUX", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase) ||
+            (deviceName.Length == 4 &&
+             (deviceName.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
+              deviceName.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
+             deviceName[3] is >= '1' and <= '9');
+
         if (string.IsNullOrWhiteSpace(fileName) ||
             fileName is "." or ".." ||
+            fileName.EndsWith(' ') ||
+            fileName.EndsWith('.') ||
             fileName.IndexOfAny(['/', '\\', ':']) >= 0 ||
             fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            isReservedDeviceName ||
             !string.Equals(Path.GetFileName(fileName), fileName, StringComparison.Ordinal))
         {
             throw new InvalidDataException("The encrypted file contains an invalid original filename.");
