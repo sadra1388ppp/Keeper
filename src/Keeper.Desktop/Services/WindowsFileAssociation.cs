@@ -70,7 +70,7 @@ public static class WindowsFileAssociation
         using var legacyProgram = Registry.CurrentUser.OpenSubKey(LegacyKeeperProgIdPath, writable: false);
         var displayName = legacyProgram?.GetValue(null) as string;
         using var legacyCommand = Registry.CurrentUser.OpenSubKey(
-            LegacyKeeperProgIdPath + @"\\shell\\open\\command", writable: false);
+            LegacyKeeperProgIdPath + @"\shell\open\command", writable: false);
         var commandLine = legacyCommand?.GetValue(null) as string;
 
         return string.Equals(displayName, "KEEPER encrypted package", StringComparison.OrdinalIgnoreCase) &&
@@ -98,7 +98,8 @@ public static class WindowsFileAssociation
         {
             var existingProgId = extension.GetValue(null) as string;
             if (!string.IsNullOrWhiteSpace(existingProgId) &&
-                !string.Equals(existingProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
+                !string.Equals(existingProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase) &&
+                !IsLegacyKeeperProgId(existingProgId))
             {
                 throw new InvalidOperationException(
                     "The .KEEPER extension is already associated with another application. KEEPER did not overwrite it.");
