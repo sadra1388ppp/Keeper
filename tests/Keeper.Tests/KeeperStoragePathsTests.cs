@@ -155,6 +155,66 @@ public sealed class KeeperStoragePathsTests : IDisposable
         Assert.Equal("destination data", File.ReadAllText(Path.Combine(newAlias, "report.docx")));
     }
 
+    [Fact]
+    public void MigrateDesktopData_WhenSourceIsRepositoryRootOnlyMovesKnownKeeperData()
+    {
+        var desktopRepo = Path.Combine(_root, "Desktop", "Keeper");
+        var appData = Path.Combine(_root, "AppData", "Keeper");
+        Directory.CreateDirectory(Path.Combine(desktopRepo, ".git", "objects", "00"));
+        Directory.CreateDirectory(Path.Combine(desktopRepo, "Protection"));
+        Directory.CreateDirectory(Path.Combine(desktopRepo, "Logs"));
+        Directory.CreateDirectory(Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing"));
+
+        File.WriteAllText(Path.Combine(desktopRepo, ".git", "config"), "[core]");
+        File.WriteAllText(Path.Combine(desktopRepo, ".git", "objects", "00", "git-object"), "git data");
+        File.WriteAllText(Path.Combine(desktopRepo, "Keeper.sln"), "solution");
+        File.WriteAllText(Path.Combine(desktopRepo, "README.md"), "repository readme");
+        File.WriteAllText(Path.Combine(desktopRepo, "settings.json"), "{\"theme\":\"dark\"}");
+        File.WriteAllText(Path.Combine(desktopRepo, "Protection", "protected-files.json"), "{\"records\":[]}");
+        File.WriteAllText(Path.Combine(desktopRepo, "Logs", "application-errors.log"), "log");
+        File.WriteAllText(
+            Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing", "report.docx"),
+            "hard link placeholder");
+
+        KeeperStoragePaths.MigrateDesktopData(desktopRepo, appData);
+
+        Assert.Equal("{\"theme\":\"dark\"}", File.ReadAllText(Path.Combine(appData, "settings.json")));
+        Assert.Equal("{\"records\":[]}", File.ReadAllText(Path.Combine(appData, "Protection", "protected-files.json")));
+        Assert.Equal("log", File.ReadAllText(Path.Combine(appData, "Logs", "application-errors.log")));
+        Assert.True(File.Exists(Path.Combine(desktopRepo, ".git", "config")));
+        Assert.Equal("git data", File.ReadAllText(Path.Combine(desktopRepo, ".git", "objects", "00", "git-object")));
+        Assert.Equal("solution", File.ReadAllText(Path.Combine(desktopRepo, "Keeper.sln")));
+        Assert.Equal("repository readme", File.ReadAllText(Path.Combine(desktopRepo, "README.md")));
+        Assert.True(File.Exists(Path.Combine(
+            desktopRepo, "Aliases", ".keeper-open-existing", "report.docx")));
+    }
+
+    [Fact]
+    public void RenameLegacyDesktopFolder_WhenSourceIsRepositoryRootMovesOnlyAliases()
+    {
+        var desktop = Path.Combine(_root, "Desktop");
+        var desktopRepo = Path.Combine(desktop, "Keeper");
+        var newDataRoot = Path.Combine(desktop, "Keeper Data");
+        Directory.CreateDirectory(Path.Combine(desktopRepo, ".git", "objects"));
+        Directory.CreateDirectory(Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing"));
+        File.WriteAllText(Path.Combine(desktopRepo, "Keeper.csproj"), "project");
+        File.WriteAllText(Path.Combine(desktopRepo, ".git", "config"), "[core]");
+        File.WriteAllText(
+            Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing", "report.docx"),
+            "existing alias");
+
+        KeeperStoragePaths.RenameLegacyDesktopFolder(desktopRepo, newDataRoot);
+
+        Assert.True(Directory.Exists(desktopRepo));
+        Assert.True(File.Exists(Path.Combine(desktopRepo, "Keeper.csproj")));
+        Assert.True(File.Exists(Path.Combine(desktopRepo, ".git", "config")));
+        Assert.False(Directory.Exists(Path.Combine(desktopRepo, "Aliases")));
+        Assert.Equal(
+            "existing alias",
+            File.ReadAllText(Path.Combine(
+                newDataRoot, "Aliases", ".keeper-open-existing", "report.docx")));
+    }
+
     public void Dispose()
     {
         try
