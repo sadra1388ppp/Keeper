@@ -27,14 +27,15 @@ public sealed class FileProtectionStoreTests : IDisposable
         store.Protect(filePath, "Strong test password!23", _fakeApplicationPath);
 
         var record = Assert.Single(store.GetAll());
-        Assert.Equal(Path.GetFullPath(filePath), record.FilePath);
-        Assert.Equal(".docx", record.Extension);
+        Assert.Equal(Path.ChangeExtension(Path.GetFullPath(filePath), ".KEEPER"), record.FilePath);
+        Assert.Equal(".KEEPER", record.Extension);
         Assert.True(store.Verify(record, "Strong test password!23"));
         Assert.False(store.Verify(record, "wrong password"));
 
-        Assert.Equal(originalBytes, File.ReadAllBytes(filePath));
-        Assert.True(File.Exists(filePath));
-        Assert.Equal("sample.docx", Path.GetFileName(filePath));
+        Assert.False(File.Exists(filePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(record.FilePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(record.OpenFilePath));
+        Assert.Equal("sample.KEEPER", Path.GetFileName(record.FilePath));
     }
 
     [Fact]
@@ -84,17 +85,17 @@ public sealed class FileProtectionStoreTests : IDisposable
     }
 
     [Fact]
-    public void Protect_WithKeeperExtension_RenamesWithoutChangingContentsAndRestoresOnRemove()
+    public void Protect_UsesKeeperExtension_RenamesWithoutChangingContentsAndRestoresOnRemove()
     {
         var originalPath = Path.Combine(_root, "renamed.docx");
         var originalBytes = new byte[] { 10, 20, 30, 40, 50, 60, 70 };
         File.WriteAllBytes(originalPath, originalBytes);
 
         var store = new FileProtectionStore(Path.Combine(_root, "keeper-extension-policy"));
-        var record = store.Protect(originalPath, "Keeper extension password!23", _fakeApplicationPath, keepOriginalExtension: false);
+        var record = store.Protect(originalPath, "Keeper extension password!23", _fakeApplicationPath);
 
-        Assert.EndsWith(".docx.keeperprotected", record.FilePath, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(".keeperprotected", record.Extension);
+        Assert.Equal("renamed.KEEPER", Path.GetFileName(record.FilePath));
+        Assert.Equal(".KEEPER", record.Extension);
         Assert.Equal(".docx", record.OriginalExtension);
         Assert.False(File.Exists(originalPath));
         Assert.True(File.Exists(record.FilePath));
@@ -109,6 +110,60 @@ public sealed class FileProtectionStoreTests : IDisposable
         Assert.False(File.Exists(record.FilePath));
         Assert.Equal(originalBytes, File.ReadAllBytes(originalPath));
         Assert.False(Directory.Exists(Path.GetDirectoryName(record.OpenFilePath)));
+    }
+
+    [Fact]
+    public void Protect_WhenKeeperTargetAlreadyExists_LeavesBothFilesUntouched()
+    {
+        var originalPath = Path.Combine(_root, "collision.docx");
+        var protectedPath = Path.ChangeExtension(originalPath, ".KEEPER");
+        File.WriteAllText(originalPath, "original content");
+        File.WriteAllText(protectedPath, "existing protected file");
+
+        var store = new FileProtectionStore(Path.Combine(_root, "collision-policy"));
+
+        Assert.Throws<IOException>(() =>
+            store.Protect(originalPath, "Collision password!23", _fakeApplicationPath));
+
+        Assert.Equal("original content", File.ReadAllText(originalPath));
+        Assert.Equal("existing protected file", File.ReadAllText(protectedPath));
+    }
+
+    [Fact]
+    public void Remove_LegacyKeeperProtectedRecord_RestoresOriginalFileName()
+    {
+        var originalPath = Path.Combine(_root, "legacy.docx");
+        var legacyPath = originalPath + ".keeperprotected";
+        var policyPath = Path.Combine(_root, "legacy-policy");
+        Directory.CreateDirectory(policyPath);
+        File.WriteAllText(legacyPath, "legacy file content");
+
+        var legacyRecord = new Keeper.Desktop.Models.ProtectedFileRecord
+        {
+            FilePath = legacyPath,
+            FileName = Path.GetFileName(legacyPath),
+            Extension = ".keeperprotected",
+            OriginalFilePath = originalPath,
+            OpenFilePath = string.Empty,
+            OriginalExtension = ".docx",
+            KeepOriginalExtension = false,
+            DefaultApplicationPath = _fakeApplicationPath
+        };
+
+        var databaseJson = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Records = new[] { legacyRecord },
+            DefaultApplications = new Dictionary<string, string>()
+        });
+        File.WriteAllText(Path.Combine(policyPath, "protected-files.json"), databaseJson);
+
+        var store = new FileProtectionStore(policyPath);
+        Assert.True(store.Remove(legacyPath));
+
+        Assert.True(File.Exists(originalPath));
+        Assert.False(File.Exists(legacyPath));
+        Assert.Equal("legacy file content", File.ReadAllText(originalPath));
+        Assert.Empty(store.GetAll());
     }
 
     public void Dispose()

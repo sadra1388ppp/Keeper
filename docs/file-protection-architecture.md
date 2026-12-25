@@ -5,43 +5,43 @@
 - Settings and activity history: \`Desktop\KEEPER\`.
 - Password records: \`Desktop\KEEPER\Protection\`.
 - Diagnostic logs: \`Desktop\KEEPER\Logs\`.
-- Hidden hard-link aliases used by the optional \`.keeperprotected\` filename mode: \`Desktop\KEEPER\Aliases\`.
+- Hidden hard-link aliases used by the optional \`.KEEPER\` filename mode: \`Desktop\KEEPER\Aliases\`.
 - Existing data from the former \`%LOCALAPPDATA%\Keeper\` location is migrated as KEEPER-owned data. This does not grant permission to modify unrelated Windows settings.
 
 ## Explicit user consent for Windows integration
 
 1. KEEPER does not write or delete Windows registry integration at application startup.
 2. KEEPER does not register Explorer context-menu verbs automatically.
-3. For double-click support, the app may add only the current user's \`.keeperprotected\` file association under \`HKCU\Software\Classes\`.
+3. For double-click support, the app may add only the current user's \`.KEEPER\` file association under \`HKCU\Software\Classes\`.
 4. The association is registered only after the user accepts a clear confirmation dialog.
-5. The confirmation states that the change applies only to \`.keeperprotected\` files; KEEPER does not replace the default app for \`.docx\`, \`.pdf\`, or other original extensions.
-6. If Windows already has a conflicting \`.keeperprotected\` association or a different protected \`UserChoice\`, KEEPER refuses to overwrite it.
+5. The confirmation states that the change applies only to \`.KEEPER\` files; KEEPER does not replace the default app for \`.docx\`, \`.pdf\`, or other original extensions.
+6. If Windows already has a conflicting \`.KEEPER\` association or a different protected \`UserChoice\`, KEEPER refuses to overwrite it.
 7. Existing registry values left by previous KEEPER versions are not silently deleted or rewritten.
 
 The per-user registry location is deliberate: Windows documents that \`HKEY_CURRENT_USER\Software\Classes\` contains file-association settings for the interactive user, while \`HKEY_CLASSES_ROOT\` is a merged view of per-user and machine registrations. See Microsoft Learn: [HKEY_CLASSES_ROOT Key](https://learn.microsoft.com/en-us/windows/win32/sysinfo/hkey-classes-root-key) and [File Types](https://learn.microsoft.com/en-us/windows/win32/shell/fa-file-types).
 
-## Current implementation: .keeperprotected double-click prompt
+## Current implementation: .KEEPER double-click prompt
 
 1. The user selects an existing file in the **Protect File** page and enters a password.
 2. KEEPER derives a verifier using PBKDF2-HMAC-SHA256 with a random salt. It stores the verifier, canonical file path, extension, and the original default application executable path in a local policy file.
-3. By default, KEEPER appends \`.keeperprotected\` to the visible filename. This is a filename-extension change only. It does not convert or encrypt file contents.
-4. To support double-click, the app asks the user before registering the custom \`.keeperprotected\` association for the current Windows account.
+3. By default, KEEPER replaces the original filename extension with \`.KEEPER\` (for example, \`report.docx\` becomes \`report.KEEPER\`). This is a filename-extension change only. It does not convert or encrypt file contents.
+4. To support double-click, the app asks the user before registering the custom \`.KEEPER\` association for the current Windows account.
 5. When Windows launches KEEPER with \`--open-file <path>\`, the app creates only the small \`AccessPromptWindow\`; it does not create the main dashboard.
 6. A correct password opens the original file path through the saved default application. An incorrect password does not launch the file.
-7. Checking **Keep original file extension** preserves the original filename and extension, but normal double-click continues to open the existing application. The in-app **Open selected file** command still displays the KEEPER password prompt.
-8. Removing protection deletes the local password record. If the optional \`.keeperprotected\` filename extension was used, KEEPER restores the original filename and removes its hidden hard link.
+7. Records created by older versions with the original extension preserved remain supported through the in-app **Open selected file** command.
+8. Removing protection deletes the local password record. If the optional \`.KEEPER\` filename extension was used, KEEPER restores the original filename and removes its hidden hard link.
 
 ## File and system changes
 
 - File data is never rewritten, encrypted, or converted by the password workflow.
-- In \`.keeperprotected\` mode, the original file is renamed to append \`.keeperprotected\`; a hidden hard link is created under \`Desktop\KEEPER\Aliases\` so the saved original application can open/save the same underlying data.
+- In \`.KEEPER\` mode, the original file is renamed by replacing its extension with \`.KEEPER\`; a hidden hard link is created under \`Desktop\KEEPER\Aliases\` so the saved original application can open/save the same underlying data.
 - The extension mode requires the file and Desktop folder to be on the same drive.
-- No registry write occurs until the user accepts the one-time \`.keeperprotected\` association confirmation. No association for common document formats is modified.
+- No registry write occurs until the user accepts the one-time \`.KEEPER\` association confirmation. No association for common document formats is modified.
 - If the user declines the confirmation, protection is canceled before the original file is renamed and before a password record is saved.
 
 ## Scope and known bypasses
 
-- The prompt appears for \`.keeperprotected\` double-clicks routed by the registered association and for in-app **Open selected file**.
+- The prompt appears for \`.KEEPER\` double-clicks routed by the registered association and for in-app **Open selected file**. Legacy \`.keeperprotected\` files from earlier versions remain supported and their previous association is not modified automatically.
 - Opening the original-extension hard link from inside Word/Excel/PDF software, another process, or a direct file API does not trigger a password prompt.
 - Moving or renaming the protected file breaks the path-based record.
 - The local metadata file is not protected against the current Windows user deleting or changing it.

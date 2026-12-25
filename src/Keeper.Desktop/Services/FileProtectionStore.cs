@@ -8,9 +8,9 @@ using Microsoft.Win32;
 namespace Keeper.Desktop.Services;
 
 /// <summary>
-/// Stores password verifiers without changing file contents. When requested,
-/// it can append .keeperprotected to the file name and keep a hidden same-volume hard-link
-/// with the original extension so the original application can still open/save it.
+/// Stores password verifiers without changing file contents. New protected files use
+/// the .KEEPER extension and a hidden same-volume hard link preserves the original
+/// extension for the normal application. Removing protection restores the original name.
 /// </summary>
 public sealed class FileProtectionStore
 {
@@ -84,8 +84,7 @@ public sealed class FileProtectionStore
     public ProtectedFileRecord Protect(
         string filePath,
         string password,
-        string defaultApplicationPath,
-        bool keepOriginalExtension = true)
+        string defaultApplicationPath)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new ArgumentException("Enter a password.", nameof(password));
@@ -100,20 +99,28 @@ public sealed class FileProtectionStore
         var originalExtension = fileInfo.Extension.ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(originalExtension))
             throw new InvalidOperationException("Files without an extension are not supported.");
+        if (string.Equals(
+                originalExtension,
+                WindowsFileAssociation.ProtectedFileExtension,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("A file that already uses the .KEEPER extension cannot be protected again.");
+        }
 
-        var actualPath = keepOriginalExtension ? originalPath : originalPath + WindowsFileAssociation.ProtectedFileExtension;
+        // Replace the previous extension: report.docx becomes report.KEEPER.
+        var actualPath = Path.ChangeExtension(originalPath, WindowsFileAssociation.ProtectedFileExtension);
         var openPath = originalPath;
         string? aliasDirectory = null;
         var movedOriginal = false;
         var createdAlias = false;
 
-        if (!keepOriginalExtension && File.Exists(actualPath))
-            throw new IOException("A file with the .keeperprotected extension already exists beside the selected file.");
+        if (File.Exists(actualPath))
+            throw new IOException("A file with the .KEEPER extension already exists in this folder.");
 
-        if (!keepOriginalExtension && !IsSameVolume(originalPath, _aliasRoot))
+        if (!IsSameVolume(originalPath, _aliasRoot))
         {
             throw new InvalidOperationException(
-                "To keep all KEEPER-created folders on the Desktop, the selected file and Desktop must be on the same drive when using the .keeperprotected extension option. Choose Keep original file extension for files on another drive.");
+                "To keep all KEEPER-created folders on the Desktop, the selected file and Desktop must be on the same drive when using the .KEEPER extension.");
         }
 
         lock (_sync)
@@ -140,28 +147,25 @@ public sealed class FileProtectionStore
 
             try
             {
-                if (!keepOriginalExtension)
-                {
-                    // This is a same-directory rename, not a content conversion or encryption.
-                    File.Move(originalPath, actualPath);
-                    movedOriginal = true;
+                // This is a same-directory rename, not a content conversion or encryption.
+                File.Move(originalPath, actualPath);
+                movedOriginal = true;
 
-                    if (!OperatingSystem.IsWindows())
-                        throw new PlatformNotSupportedException("The .keeperprotected extension option requires Windows NTFS hard links.");
+                if (!OperatingSystem.IsWindows())
+                    throw new PlatformNotSupportedException("The .KEEPER extension requires Windows NTFS hard links.");
 
-                    Directory.CreateDirectory(_aliasRoot);
-                    aliasDirectory = Path.Combine(
-                        _aliasRoot,
-                        ".keeperprotected-open-" + Guid.NewGuid().ToString("N"));
-                    Directory.CreateDirectory(aliasDirectory);
-                    File.SetAttributes(aliasDirectory, File.GetAttributes(aliasDirectory) | FileAttributes.Hidden);
+                Directory.CreateDirectory(_aliasRoot);
+                aliasDirectory = Path.Combine(
+                    _aliasRoot,
+                    ".keeper-open-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(aliasDirectory);
+                File.SetAttributes(aliasDirectory, File.GetAttributes(aliasDirectory) | FileAttributes.Hidden);
 
-                    openPath = Path.Combine(aliasDirectory, Path.GetFileName(originalPath));
-                    if (!CreateHardLink(openPath, actualPath, IntPtr.Zero))
-                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not create the hidden original-extension file link.");
+                openPath = Path.Combine(aliasDirectory, Path.GetFileName(originalPath));
+                if (!CreateHardLink(openPath, actualPath, IntPtr.Zero))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Could not create the hidden original-extension file link.");
 
-                    createdAlias = true;
-                }
+                createdAlias = true;
 
                 var salt = RandomNumberGenerator.GetBytes(SaltSize);
                 var hash = Rfc2898DeriveBytes.Pbkdf2(
@@ -175,11 +179,11 @@ public sealed class FileProtectionStore
                 {
                     FilePath = actualPath,
                     FileName = Path.GetFileName(actualPath),
-                    Extension = Path.GetExtension(actualPath).ToLowerInvariant(),
+                    Extension = Path.GetExtension(actualPath).ToUpperInvariant(),
                     OriginalFilePath = originalPath,
                     OpenFilePath = openPath,
                     OriginalExtension = originalExtension,
-                    KeepOriginalExtension = keepOriginalExtension,
+                    KeepOriginalExtension = false,
                     SaltBase64 = Convert.ToBase64String(salt),
                     PasswordHashBase64 = Convert.ToBase64String(hash),
                     Iterations = Iterations,

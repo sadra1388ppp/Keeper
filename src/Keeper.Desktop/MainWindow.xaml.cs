@@ -68,9 +68,9 @@ public partial class MainWindow : Window
         {
             var approval = MessageBox.Show(
                 this,
-                "This installation already has protected .keeperprotected files. To make double-click show their KEEPER password prompt, Windows needs one per-user association for .keeperprotected only. " +
+                "This installation already has protected .KEEPER files. To make double-click show their KEEPER password prompt, Windows needs one per-user association for .KEEPER only. " +
                 "Existing Word, PDF, and other file associations will not be changed. Allow this setting?",
-                "Enable double-click for existing .keeperprotected files",
+                "Enable double-click for existing .KEEPER files",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
@@ -84,7 +84,7 @@ public partial class MainWindow : Window
                 {
                     KeeperDiagnostics.LogException(exception, "RegisterKeeperFileAssociationForExistingFiles");
                     ShowMessage(
-                        "The .keeperprotected association was not changed. " + exception.Message,
+                        "The .KEEPER association was not changed. " + exception.Message,
                         "Association was not installed");
                 }
             }
@@ -201,7 +201,6 @@ public partial class MainWindow : Window
             }
 
             var originalExtension = Path.GetExtension(filePath);
-            var keepOriginalExtension = KeepOriginalExtensionCheckBox.IsChecked == true;
 
             var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(originalExtension);
 
@@ -226,15 +225,15 @@ public partial class MainWindow : Window
                 return;
             }
 
-            if (!keepOriginalExtension && !WindowsFileAssociation.IsKeeperFileAssociationRegistered())
+            if (!WindowsFileAssociation.IsKeeperFileAssociationRegistered())
             {
                 var approval = MessageBox.Show(
                     this,
-                    "To make double-click open this protected file in KEEPER, Windows needs one per-user association for the .keeperprotected extension. " +
-                    "This affects only files ending in .keeperprotected; it does not change .docx, .pdf, Word, Excel, or their icons. " +
-                    "The KEEPER icon will be used for .keeperprotected files. No system-wide setting or other file type will be changed.\n\n" +
+                    "To make double-click open this protected file in KEEPER, Windows needs one per-user association for the .KEEPER extension. " +
+                    "This affects only files ending in .KEEPER; it does not change .docx, .pdf, Word, Excel, or their icons. " +
+                    "The KEEPER icon will be used for .KEEPER files. No system-wide setting or other file type will be changed.\n\n" +
                     "Allow KEEPER to add this one setting for your Windows account?",
-                    "Allow .keeperprotected file association",
+                    "Allow .KEEPER file association",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
 
@@ -251,8 +250,7 @@ public partial class MainWindow : Window
             var record = _protectionStore.Protect(
                 filePath,
                 password,
-                defaultApplication,
-                keepOriginalExtension);
+                defaultApplication);
 
             AddHistory("Lock file", record.FileName, "Registered");
             ReloadProtectedFiles();
@@ -264,19 +262,13 @@ public partial class MainWindow : Window
             ConfirmProtectPassword.Clear();
             PasswordStrengthText.Text = "Password strength: not set";
 
-            ProtectResultText.Text = keepOriginalExtension
-                ? "Password saved. The original name and extension were preserved. Use Open selected file in KEEPER to see the password prompt."
-                : "Password saved. The filename now ends in .keeperprotected. Double-click opens the KEEPER password prompt; the file contents were not converted or encrypted.";
+            ProtectResultText.Text = "Password saved. The filename now ends in .KEEPER. The original name and extension will be restored when you remove the password. File contents were not converted or encrypted.";
 
             SetStatus("File password registered.");
 
-            var openInstruction = keepOriginalExtension
-                ? "Because the original extension was kept, Windows' normal double-click still opens the original application. To enter the KEEPER password, select the file in KEEPER and click 'Open selected file'."
-                : "Double-click the .keeperprotected file to open the KEEPER password prompt. After the correct password, the original application opens the file.";
+            var openInstruction = "Double-click the .KEEPER file to open the KEEPER password prompt. After the correct password, the original application opens the file.";
 
-            var associationNote = keepOriginalExtension
-                ? "No Windows file association was changed."
-                : "Only the .keeperprotected association was added after your approval. The default applications for .docx, .pdf, and other original file types were not changed.";
+            var associationNote = "Only the .KEEPER association was added after your approval. The default applications for .docx, .pdf, and other original file types were not changed.";
 
             ShowMessage(
                 "The password record was saved for " + record.FileName + ".\n\n" +
@@ -336,7 +328,7 @@ public partial class MainWindow : Window
 
         var prompt = selected.KeepOriginalExtension
             ? "Remove the KEEPER password record for " + selected.FileName + "? The original file will not be changed."
-            : "Remove the KEEPER password and restore the original file name " + Path.GetFileName(selected.OriginalFilePath) + "? The file contents will not be changed.";
+            : "Remove the KEEPER password and restore the original file name and extension: " + Path.GetFileName(selected.OriginalFilePath) + "? The file contents will not be changed.";
 
         if (MessageBox.Show(
                 this,

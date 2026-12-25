@@ -6,9 +6,9 @@ namespace Keeper.Tests;
 public sealed class WindowsFileAssociationTests
 {
     [Fact]
-    public void ProtectedFileExtension_UsesDedicatedCollisionResistantSuffix()
+    public void ProtectedFileExtension_IsKeeperOnly()
     {
-        Assert.Equal(".keeperprotected", WindowsFileAssociation.ProtectedFileExtension);
+        Assert.Equal(".KEEPER", WindowsFileAssociation.ProtectedFileExtension);
     }
 
     [Fact]
