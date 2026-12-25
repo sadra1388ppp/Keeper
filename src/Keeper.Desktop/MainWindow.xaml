@@ -34,8 +34,6 @@
                     <StackPanel VerticalAlignment="Center" Margin="11,0,0,0">
                         <TextBlock Text="KEEPER" FontSize="19" FontWeight="Bold"
                                    Foreground="{DynamicResource TextPrimary}"/>
-                        <TextBlock Text="FILE ACCESS" FontSize="9" FontWeight="Bold"
-                                   Foreground="{DynamicResource TextMuted}" Margin="1,1,0,0"/>
                     </StackPanel>
                 </StackPanel>
 
@@ -43,9 +41,32 @@
                     <Button x:Name="DashboardNav" Style="{StaticResource NavigationButton}" Tag="0"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⌂" FontSize="18" Width="30" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE80F;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
                             <TextBlock Text="Dashboard" VerticalAlignment="Center"/>
                         </StackPanel>
+                    </Button>
+                    <Button x:Name="ProtectFileNav" Style="{StaticResource NavigationButton}" Tag="1"
+                            Click="Navigate_Click" HorizontalContentAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
+                            <TextBlock Text="Protect File" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ProtectedFilesNav" Style="{StaticResource NavigationButton}" Tag="2"
+                            Click="Navigate_Click" HorizontalContentAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
+                            <TextBlock Text="Protected Files" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="3"
+                            Click="Navigate_Click" HorizontalContentAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="◷" FontSize="18" Width="32" VerticalAlignment="Center"/>
+                            <TextBlock Text="Activity" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                     </Button>
                     <Button x:Name="ProtectFileNav" Style="{StaticResource NavigationButton}" Tag="1"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
@@ -64,10 +85,10 @@
                 </StackPanel>
 
                 <Button x:Name="SettingsNav" Grid.Row="2"
-                        Style="{StaticResource NavigationButton}" Tag="3"
+                        Style="{StaticResource NavigationButton}" Tag="4"
                         Click="Navigate_Click" HorizontalContentAlignment="Left">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="⚙" FontSize="17" Width="30" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
                         <TextBlock Text="Settings" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -84,9 +105,7 @@
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="PageTitle" Text="Dashboard" FontSize="25"
                                FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
-                    <TextBlock x:Name="PageSubtitle" Text="Manage access to your original files."
-                               Foreground="{DynamicResource TextMuted}" FontSize="11"
-                               Margin="1,3,0,0"/>
+                    <TextBlock x:Name="PageSubtitle" Visibility="Collapsed" Text=""/>
                 </StackPanel>
                 <Border HorizontalAlignment="Right" VerticalAlignment="Center"
                         CornerRadius="9" Background="{DynamicResource CardBackground}"
@@ -253,7 +272,7 @@
                                                Foreground="{DynamicResource TextPrimary}"
                                                FontSize="23" FontWeight="Bold"
                                                Margin="0,10,0,5"/>
-                                    <TextBlock Text="Choose a file and assign its access password. Every protected file uses the .KEEPER extension; the file contents are never converted or encrypted."
+                                    <TextBlock Text="Select a file and set its password."
                                                Foreground="{DynamicResource TextMuted}"
                                                FontSize="12" TextWrapping="Wrap" Margin="0,0,0,18"/>
 
@@ -274,19 +293,7 @@
                                                 Height="43" Padding="13,8" Margin="8,0,0,0"/>
                                     </Grid>
 
-                                    <Border Background="{DynamicResource InputBackground}"
-                                            BorderBrush="{DynamicResource LineBrush}"
-                                            BorderThickness="1" CornerRadius="9" Padding="12"
-                                            Margin="0,0,0,16">
-                                        <StackPanel>
-                                            <TextBlock Text="PROTECTED FILE FORMAT"
-                                                       Foreground="{DynamicResource AccentBrush}"
-                                                       FontWeight="Bold" FontSize="10"/>
-                                            <TextBlock Text="All protected files use .KEEPER. Removing the password restores the original filename and extension."
-                                                       Foreground="{DynamicResource TextMuted}"
-                                                       FontSize="10" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                                        </StackPanel>
-                                    </Border>
+                                    
 
                                     <TextBlock Text="PASSWORD" Foreground="{DynamicResource TextPrimary}"
                                                FontWeight="SemiBold" FontSize="11"/>
@@ -314,54 +321,42 @@
                                 </StackPanel>
                             </Border>
 
-                            <Border Grid.Column="1" Style="{StaticResource CardSurface}" Margin="9,0,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="PROTECTED FILES" Style="{StaticResource SectionTitle}"
-                                               Margin="0,0,0,5"/>
-                                    <TextBlock Text="Files registered with KEEPER on this computer."
-                                               Foreground="{DynamicResource TextMuted}"
-                                               FontSize="11" TextWrapping="Wrap" Margin="0,0,0,14"/>
-                                    <ListBox x:Name="ProtectedFilesList" Height="360"
-                                             ScrollViewer.VerticalScrollBarVisibility="Auto">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate>
-                                                <StackPanel>
-                                                    <TextBlock Text="{Binding FileName}"
-                                                               Foreground="{DynamicResource TextPrimary}"
-                                                               FontWeight="SemiBold" FontSize="12"/>
-                                                    <TextBlock Text="{Binding FilePath}"
-                                                               Foreground="{DynamicResource TextMuted}"
-                                                               FontSize="9" TextWrapping="Wrap"
-                                                               Margin="0,4,0,0"/>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-                                    <Button Content="Remove password &amp; restore original file"
-                                            Click="RemoveProtection_Click"
-                                            Style="{StaticResource SecondaryButton}"
-                                            HorizontalAlignment="Stretch" Margin="0,12,0,0"
-                                            MinHeight="46"/>
-                                    <Button Content="Open selected file"
-                                            Click="OpenProtectedFile_Click"
-                                            Style="{StaticResource SecondaryButton}"
-                                            HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                                            MinHeight="42"/>
-                                    <TextBlock Text="Double-click opens the KEEPER password prompt for .KEEPER files after you approve the one-time Windows association. Older files that kept their original extension can still be opened with Open selected file."
-                                               Foreground="{DynamicResource TextMuted}"
-                                               FontSize="10" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                                    <Border Background="{DynamicResource InputBackground}"
-                                            BorderBrush="{DynamicResource LineBrush}"
-                                            BorderThickness="1" CornerRadius="9" Padding="12"
-                                            Margin="0,18,0,0">
-                                        <TextBlock Text="KEEPER never changes the default app for Word, PDF, or other original file types. It adds only the .KEEPER association after your explicit approval. The .KEEPER file type uses the KEEPER icon."
-                                                   Foreground="{DynamicResource TextMuted}"
-                                                   FontSize="10" TextWrapping="Wrap"/>
-                                    </Border>
-                                </StackPanel>
-                            </Border>
+
                         </Grid>
                     </ScrollViewer>
+                </TabItem>
+
+                <!-- PROTECTED FILES -->
+                <TabItem>
+                    <Grid Margin="0,4,0,16">
+                        <Border Style="{StaticResource CardSurface}" Padding="22">
+                            <DockPanel LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                                    <TextBlock Text="Protected files" Style="{StaticResource SectionTitle}" FontSize="20"/>
+                                    <TextBlock Text="Manage files protected with KEEPER."
+                                               Foreground="{DynamicResource TextMuted}" FontSize="12" Margin="0,5,0,0"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                        <Button Content="Open selected file" Click="OpenProtectedFile_Click"
+                                                Style="{StaticResource SecondaryButton}" MinHeight="40" Margin="0,0,8,0"/>
+                                        <Button Content="Remove password" Click="RemoveProtection_Click"
+                                                Style="{StaticResource SecondaryButton}" MinHeight="40"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <ListBox x:Name="ProtectedFilesList" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource TextPrimary}"
+                                                           FontWeight="SemiBold" FontSize="13"/>
+                                                <TextBlock Text="{Binding FilePath}" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="10" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </TabItem>
 
                 <!-- ACTIVITY -->
