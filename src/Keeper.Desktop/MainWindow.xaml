@@ -573,7 +573,7 @@
                                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                         </Border>
-                                        <Button Grid.Column="1" Content="Browse file"
+                                        <Button x:Name="FileEncryptionBrowseSourceButton" Grid.Column="1" Content="Browse file"
                                                 Style="{StaticResource SecondaryButton}" MinHeight="48"
                                                 Margin="10,0,0,0" Click="BrowseFileEncryptionSource_Click"/>
                                     </Grid>
@@ -593,7 +593,7 @@
                                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                         </Border>
-                                        <Button Grid.Column="1" Content="Choose folder"
+                                        <Button x:Name="FileEncryptionBrowseOutputButton" Grid.Column="1" Content="Choose folder"
                                                 Style="{StaticResource SecondaryButton}" MinHeight="48"
                                                 Margin="10,0,0,0" Click="BrowseFileEncryptionOutput_Click"/>
                                     </Grid>
