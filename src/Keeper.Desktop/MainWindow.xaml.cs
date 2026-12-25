@@ -66,8 +66,12 @@ public partial class MainWindow : Window
                 string.Equals(record.Extension, WindowsFileAssociation.ProtectedFileExtension, StringComparison.OrdinalIgnoreCase)) &&
             !WindowsFileAssociation.IsKeeperFileAssociationRegistered())
         {
+            var legacyAssociationNotice = WindowsFileAssociation.IsLegacyKeeperAssociationRegistered()
+                ? "An older KEEPER version currently owns the .KEEPER association. If you approve, only the .KEEPER mapping will be updated to this installation. The old KEEPER registration data will be retained. "
+                : string.Empty;
             var approval = MessageBox.Show(
                 this,
+                legacyAssociationNotice +
                 "This installation already has protected .KEEPER files. To make double-click show their KEEPER password prompt, Windows needs one per-user association for .KEEPER only. " +
                 "Existing Word, PDF, and other file associations will not be changed. Allow this setting?",
                 "Enable double-click for existing .KEEPER files",
@@ -227,8 +231,12 @@ public partial class MainWindow : Window
 
             if (!WindowsFileAssociation.IsKeeperFileAssociationRegistered())
             {
+                var legacyAssociationNotice = WindowsFileAssociation.IsLegacyKeeperAssociationRegistered()
+                    ? "An older KEEPER version currently owns .KEEPER. If you approve, only the .KEEPER mapping will be updated to this installation; the old KEEPER registration data will remain. "
+                    : string.Empty;
                 var approval = MessageBox.Show(
                     this,
+                    legacyAssociationNotice +
                     "To make double-click open this protected file in KEEPER, Windows needs one per-user association for the .KEEPER extension. " +
                     "This affects only files ending in .KEEPER; it does not change .docx, .pdf, Word, Excel, or their icons. " +
                     "The KEEPER icon will be used for .KEEPER files. No system-wide setting or other file type will be changed.\n\n" +
