@@ -20,7 +20,7 @@ public partial class AesPasswordDialog : Window
             DialogDescription.Text = "Choose a password for this text. You will need the same password to decrypt it.";
             ConfirmPasswordPanel.Visibility = Visibility.Visible;
             ContinueButton.Content = "Encrypt text";
-            Height = 430;
+            Height = 450;
         }
         else
         {
@@ -28,7 +28,7 @@ public partial class AesPasswordDialog : Window
             DialogDescription.Text = "Enter the password that was used to encrypt this text.";
             ConfirmPasswordPanel.Visibility = Visibility.Collapsed;
             ContinueButton.Content = "Decrypt text";
-            Height = 350;
+            Height = 380;
         }
     }
 
