@@ -2,28 +2,73 @@ namespace Keeper.Desktop.Services;
 
 /// <summary>
 /// Stores KEEPER's persistent application data under the current user's LocalAppData folder.
-/// Legacy hard-link aliases are intentionally left at their original Desktop paths during migration,
-/// because copying them as ordinary files would break the links to protected files.
+/// Legacy protected-file hard-link aliases remain under the renamed Desktop folder until unprotected.
 /// </summary>
 public static class KeeperStoragePaths
 {
     private const string ProductFolderName = "Keeper";
     private const string LegacyDesktopFolderName = "KEEPER";
+    private const string RenamedDesktopFolderName = "Keeper Data";
 
     public static string AppDataRoot => Path.Combine(GetLocalAppDataDirectory(), ProductFolderName);
     public static string ProtectionRoot => Path.Combine(AppDataRoot, "Protection");
     public static string LogsRoot => Path.Combine(AppDataRoot, "Logs");
     public static string AliasesRoot => Path.Combine(AppDataRoot, "Aliases");
 
-    private static string LegacyDesktopRoot => Path.Combine(GetDesktopDirectory(), LegacyDesktopFolderName);
+    public static string LegacyDesktopRoot => Path.Combine(GetDesktopDirectory(), LegacyDesktopFolderName);
+    public static string LegacyDesktopAliasesRoot => Path.Combine(LegacyDesktopRoot, "Aliases");
+    public static string RenamedDesktopRoot => Path.Combine(GetDesktopDirectory(), RenamedDesktopFolderName);
+    public static string RenamedDesktopAliasesRoot => Path.Combine(RenamedDesktopRoot, "Aliases");
 
     /// <summary>
     /// Returns KEEPER's ordinary application data from Desktop\KEEPER to LocalAppData\Keeper.
-    /// Existing alias directories stay in place until their protected-file records are removed.
+    /// Existing alias directories stay in place until their protected-file paths are updated.
     /// </summary>
     public static void MigrateDesktopData()
     {
         MigrateDesktopData(LegacyDesktopRoot, AppDataRoot);
+    }
+
+    /// <summary>
+    /// Renames the remaining legacy Desktop folder without copying its contents.
+    /// Directory moves preserve existing NTFS hard links used by protected files.
+    /// If both folder names exist, entries are merged without overwriting anything.
+    /// </summary>
+    public static void RenameLegacyDesktopFolder()
+    {
+        RenameLegacyDesktopFolder(LegacyDesktopRoot, RenamedDesktopRoot);
+    }
+
+    public static void RenameLegacyDesktopFolder(string currentPath, string targetPath)
+    {
+        if (string.IsNullOrWhiteSpace(currentPath))
+            throw new ArgumentException("The current Desktop folder path is required.", nameof(currentPath));
+        if (string.IsNullOrWhiteSpace(targetPath))
+            throw new ArgumentException("The new Desktop folder path is required.", nameof(targetPath));
+
+        var sourceRoot = Path.GetFullPath(currentPath);
+        var destinationRoot = Path.GetFullPath(targetPath);
+
+        if (PathsEqual(sourceRoot, destinationRoot) || !Directory.Exists(sourceRoot))
+            return;
+        if (IsSameOrSubdirectory(destinationRoot, sourceRoot) ||
+            IsSameOrSubdirectory(sourceRoot, destinationRoot))
+        {
+            throw new InvalidOperationException("The old and new Desktop folder paths cannot contain one another.");
+        }
+
+        if (!Directory.Exists(destinationRoot) && !File.Exists(destinationRoot))
+        {
+            Directory.Move(sourceRoot, destinationRoot);
+            return;
+        }
+
+        if (File.Exists(destinationRoot))
+            throw new IOException("A file already exists with the new KEEPER folder name.");
+
+        MoveDirectoryContentsWithoutOverwrite(sourceRoot, destinationRoot);
+        if (!Directory.EnumerateFileSystemEntries(sourceRoot).Any())
+            Directory.Delete(sourceRoot);
     }
 
     /// <summary>
@@ -108,6 +153,36 @@ public static class KeeperStoragePaths
         }
 
         CleanupEmptySourceDirectories(sourceRoot, sourceAliasesRoot);
+    }
+
+    private static void MoveDirectoryContentsWithoutOverwrite(string sourceRoot, string destinationRoot)
+    {
+        Directory.CreateDirectory(destinationRoot);
+
+        foreach (var sourceEntry in Directory.EnumerateFileSystemEntries(sourceRoot).ToList())
+        {
+            var entryName = Path.GetFileName(sourceEntry);
+            var destinationEntry = Path.Combine(destinationRoot, entryName);
+            var attributes = File.GetAttributes(sourceEntry);
+            var isDirectory = (attributes & FileAttributes.Directory) != 0;
+            var isReparsePoint = (attributes & FileAttributes.ReparsePoint) != 0;
+
+            if (isDirectory && !isReparsePoint && Directory.Exists(destinationEntry))
+            {
+                MoveDirectoryContentsWithoutOverwrite(sourceEntry, destinationEntry);
+                if (!Directory.EnumerateFileSystemEntries(sourceEntry).Any())
+                    Directory.Delete(sourceEntry);
+                continue;
+            }
+
+            if (File.Exists(destinationEntry) || Directory.Exists(destinationEntry))
+                throw new IOException("The folder rename would overwrite an existing item: " + destinationEntry);
+
+            if (isDirectory)
+                Directory.Move(sourceEntry, destinationEntry);
+            else
+                File.Move(sourceEntry, destinationEntry);
+        }
     }
 
     private static string GetLocalAppDataDirectory()
