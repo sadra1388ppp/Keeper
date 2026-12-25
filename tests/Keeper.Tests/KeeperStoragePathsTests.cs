@@ -9,64 +9,91 @@ public sealed class KeeperStoragePathsTests : IDisposable
         Path.GetTempPath(), "Keeper.Storage.Tests", Guid.NewGuid().ToString("N"));
 
     [Fact]
-    public void PersistentStorageRoots_AreUnderTheUserDesktop()
+    public void PersistentStorageRoots_AreUnderLocalAppData()
     {
-        var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        var expectedRoot = Path.Combine(desktop, "KEEPER");
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var expectedRoot = Path.Combine(localAppData, "Keeper");
 
-        Assert.Equal(expectedRoot, KeeperStoragePaths.DesktopRoot);
+        Assert.Equal(expectedRoot, KeeperStoragePaths.AppDataRoot);
         Assert.Equal(Path.Combine(expectedRoot, "Protection"), KeeperStoragePaths.ProtectionRoot);
         Assert.Equal(Path.Combine(expectedRoot, "Logs"), KeeperStoragePaths.LogsRoot);
         Assert.Equal(Path.Combine(expectedRoot, "Aliases"), KeeperStoragePaths.AliasesRoot);
     }
 
     [Fact]
-    public void MigrateLegacyData_MovesSettingsProtectionAndLogsToDesktopRoot()
+    public void MigrateDesktopData_MovesApplicationDataToLocalAppDataAndKeepsLegacyAliases()
     {
-        var legacy = Path.Combine(_root, "OldAppData", "Keeper");
         var desktop = Path.Combine(_root, "Desktop", "KEEPER");
-        Directory.CreateDirectory(Path.Combine(legacy, "Protection"));
-        Directory.CreateDirectory(Path.Combine(legacy, "Logs"));
-        File.WriteAllText(Path.Combine(legacy, "settings.json"), "{\"theme\":\"dark\"}");
-        File.WriteAllText(Path.Combine(legacy, "Protection", "protected-files.json"), "{\"records\":[]}");
-        File.WriteAllText(Path.Combine(legacy, "Logs", "application-errors.log"), "old log");
+        var appData = Path.Combine(_root, "AppData", "Keeper");
+        var legacyAliasDirectory = Path.Combine(desktop, "Aliases", ".keeper-open-existing");
+        Directory.CreateDirectory(Path.Combine(desktop, "Protection"));
+        Directory.CreateDirectory(Path.Combine(desktop, "Logs"));
+        Directory.CreateDirectory(legacyAliasDirectory);
 
-        KeeperStoragePaths.MigrateLegacyData(legacy, desktop);
+        File.WriteAllText(Path.Combine(desktop, "settings.json"), "{\"theme\":\"dark\"}");
+        File.WriteAllText(Path.Combine(desktop, "Protection", "protected-files.json"), "{\"records\":[]}");
+        File.WriteAllText(Path.Combine(desktop, "Logs", "application-errors.log"), "old log");
+        File.WriteAllText(Path.Combine(legacyAliasDirectory, "report.docx"), "existing hard-link placeholder");
 
-        Assert.Equal("{\"theme\":\"dark\"}", File.ReadAllText(Path.Combine(desktop, "settings.json")));
-        Assert.Equal("{\"records\":[]}", File.ReadAllText(Path.Combine(desktop, "Protection", "protected-files.json")));
-        Assert.Equal("old log", File.ReadAllText(Path.Combine(desktop, "Logs", "application-errors.log")));
-        Assert.False(Directory.Exists(legacy));
+        KeeperStoragePaths.MigrateDesktopData(desktop, appData);
+
+        Assert.Equal("{\"theme\":\"dark\"}", File.ReadAllText(Path.Combine(appData, "settings.json")));
+        Assert.Equal("{\"records\":[]}", File.ReadAllText(Path.Combine(appData, "Protection", "protected-files.json")));
+        Assert.Equal("old log", File.ReadAllText(Path.Combine(appData, "Logs", "application-errors.log")));
+        Assert.False(File.Exists(Path.Combine(desktop, "settings.json")));
+        Assert.False(Directory.Exists(Path.Combine(desktop, "Protection")));
+        Assert.False(Directory.Exists(Path.Combine(desktop, "Logs")));
+
+        // Existing records contain absolute alias paths. Keep these paths intact:
+        // copying an alias as a normal file would break its hard link to the protected file.
+        Assert.Equal(
+            "existing hard-link placeholder",
+            File.ReadAllText(Path.Combine(legacyAliasDirectory, "report.docx")));
+        Assert.True(Directory.Exists(desktop));
     }
 
     [Fact]
-    public void MigrateLegacyData_PreservesConflictingDesktopDataInBackup()
+    public void MigrateDesktopData_PreservesConflictingLocalAppDataDataInBackup()
     {
-        var legacy = Path.Combine(_root, "OldAppData", "Keeper");
         var desktop = Path.Combine(_root, "Desktop", "KEEPER");
-        Directory.CreateDirectory(legacy);
+        var appData = Path.Combine(_root, "AppData", "Keeper");
         Directory.CreateDirectory(desktop);
-        File.WriteAllText(Path.Combine(legacy, "settings.json"), "legacy-settings");
+        Directory.CreateDirectory(appData);
         File.WriteAllText(Path.Combine(desktop, "settings.json"), "desktop-settings");
+        File.WriteAllText(Path.Combine(appData, "settings.json"), "appdata-settings");
 
-        KeeperStoragePaths.MigrateLegacyData(legacy, desktop);
+        KeeperStoragePaths.MigrateDesktopData(desktop, appData);
 
-        Assert.Equal("legacy-settings", File.ReadAllText(Path.Combine(desktop, "settings.json")));
+        Assert.Equal("desktop-settings", File.ReadAllText(Path.Combine(appData, "settings.json")));
         var backupFiles = Directory.GetFiles(
-            Path.Combine(desktop, "MigrationBackups"), "settings.json", SearchOption.AllDirectories);
+            Path.Combine(appData, "MigrationBackups"), "settings.json", SearchOption.AllDirectories);
         Assert.Single(backupFiles);
-        Assert.Equal("desktop-settings", File.ReadAllText(backupFiles[0]));
-        Assert.False(Directory.Exists(legacy));
+        Assert.Equal("appdata-settings", File.ReadAllText(backupFiles[0]));
+        Assert.False(Directory.Exists(desktop));
     }
 
     [Fact]
-    public void MigrateLegacyData_DoesNothingWhenThereIsNoLegacyFolder()
+    public void MigrateDesktopData_DoesNothingWhenThereIsNoDesktopFolder()
     {
-        var legacy = Path.Combine(_root, "missing-legacy");
+        var desktop = Path.Combine(_root, "missing-desktop", "KEEPER");
+        var appData = Path.Combine(_root, "AppData", "Keeper");
+
+        KeeperStoragePaths.MigrateDesktopData(desktop, appData);
+
+        Assert.False(Directory.Exists(appData));
+    }
+
+    [Fact]
+    public void MigrateDesktopData_RemovesEmptyDesktopFolderAfterMovingAllData()
+    {
         var desktop = Path.Combine(_root, "Desktop", "KEEPER");
+        var appData = Path.Combine(_root, "AppData", "Keeper");
+        Directory.CreateDirectory(desktop);
+        File.WriteAllText(Path.Combine(desktop, "settings.json"), "settings");
 
-        KeeperStoragePaths.MigrateLegacyData(legacy, desktop);
+        KeeperStoragePaths.MigrateDesktopData(desktop, appData);
 
+        Assert.Equal("settings", File.ReadAllText(Path.Combine(appData, "settings.json")));
         Assert.False(Directory.Exists(desktop));
     }
 
