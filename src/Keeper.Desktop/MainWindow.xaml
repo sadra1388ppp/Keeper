@@ -67,22 +67,6 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                    </Button>
-                    <Button x:Name="ProtectFileNav" Style="{StaticResource NavigationButton}" Tag="1"
-                            Click="Navigate_Click" HorizontalContentAlignment="Left">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="▣" FontSize="17" Width="30" VerticalAlignment="Center"/>
-                            <TextBlock Text="Protect File" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="2"
-                            Click="Navigate_Click" HorizontalContentAlignment="Left">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="◷" FontSize="18" Width="30" VerticalAlignment="Center"/>
-                            <TextBlock Text="Activity" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
 
                 <Button x:Name="SettingsNav" Grid.Row="2"
                         Style="{StaticResource NavigationButton}" Tag="4"
