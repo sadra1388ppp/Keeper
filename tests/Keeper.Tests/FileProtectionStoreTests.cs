@@ -213,6 +213,43 @@ public sealed class FileProtectionStoreTests : IDisposable
         Assert.Empty(store.GetAll());
     }
 
+    [Fact]
+    public void UpdateLegacyAliasPaths_UpdatesOnlyTheStoredOpenFilePath()
+    {
+        var policyPath = Path.Combine(_root, "legacy-alias-policy");
+        Directory.CreateDirectory(policyPath);
+
+        var oldAliasRoot = Path.Combine(_root, "Desktop", "KEEPER", "Aliases");
+        var newAliasRoot = Path.Combine(_root, "Desktop", "Keeper Data", "Aliases");
+        var record = new Keeper.Desktop.Models.ProtectedFileRecord
+        {
+            FilePath = Path.Combine(_root, "files", "report.KEEPER"),
+            OriginalFilePath = Path.Combine(_root, "files", "report.docx"),
+            OpenFilePath = Path.Combine(oldAliasRoot, ".keeper-open-test", "report.docx"),
+            FileName = "report.KEEPER",
+            Extension = ".KEEPER",
+            OriginalExtension = ".docx"
+        };
+
+        var databaseJson = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Records = new[] { record },
+            DefaultApplications = new Dictionary<string, string>()
+        });
+        File.WriteAllText(Path.Combine(policyPath, "protected-files.json"), databaseJson);
+
+        var store = new FileProtectionStore(policyPath);
+        var updatedCount = store.UpdateLegacyAliasPaths(oldAliasRoot, newAliasRoot);
+
+        var updatedRecord = Assert.Single(store.GetAll());
+        Assert.Equal(1, updatedCount);
+        Assert.Equal(
+            Path.Combine(newAliasRoot, ".keeper-open-test", "report.docx"),
+            updatedRecord.OpenFilePath);
+        Assert.Equal(record.FilePath, updatedRecord.FilePath);
+        Assert.Equal(record.OriginalFilePath, updatedRecord.OriginalFilePath);
+    }
+
     public void Dispose()
     {
         try
