@@ -97,6 +97,64 @@ public sealed class KeeperStoragePathsTests : IDisposable
         Assert.False(Directory.Exists(desktop));
     }
 
+    [Fact]
+    public void RenameLegacyDesktopFolder_PreservesAliasFilesAndChangesTheFolderName()
+    {
+        var desktop = Path.Combine(_root, "Desktop");
+        var oldRoot = Path.Combine(desktop, "KEEPER");
+        var newRoot = Path.Combine(desktop, "Keeper Data");
+        var aliasDirectory = Path.Combine(oldRoot, "Aliases", ".keeper-open-existing");
+        Directory.CreateDirectory(aliasDirectory);
+        File.WriteAllText(Path.Combine(aliasDirectory, "report.docx"), "existing alias");
+
+        KeeperStoragePaths.RenameLegacyDesktopFolder(oldRoot, newRoot);
+
+        Assert.False(Directory.Exists(oldRoot));
+        Assert.Equal(
+            "existing alias",
+            File.ReadAllText(Path.Combine(newRoot, "Aliases", ".keeper-open-existing", "report.docx")));
+    }
+
+    [Fact]
+    public void RenameLegacyDesktopFolder_MergesWithoutOverwritingWhenBothFoldersExist()
+    {
+        var desktop = Path.Combine(_root, "Desktop");
+        var oldRoot = Path.Combine(desktop, "KEEPER");
+        var newRoot = Path.Combine(desktop, "Keeper Data");
+        var oldAlias = Path.Combine(oldRoot, "Aliases", ".keeper-open-old");
+        var newAlias = Path.Combine(newRoot, "Aliases", ".keeper-open-new");
+        Directory.CreateDirectory(oldAlias);
+        Directory.CreateDirectory(newAlias);
+        File.WriteAllText(Path.Combine(oldAlias, "old.docx"), "old alias");
+        File.WriteAllText(Path.Combine(newAlias, "new.docx"), "new alias");
+
+        KeeperStoragePaths.RenameLegacyDesktopFolder(oldRoot, newRoot);
+
+        Assert.False(Directory.Exists(oldRoot));
+        Assert.Equal("old alias", File.ReadAllText(Path.Combine(newRoot, "Aliases", ".keeper-open-old", "old.docx")));
+        Assert.Equal("new alias", File.ReadAllText(Path.Combine(newRoot, "Aliases", ".keeper-open-new", "new.docx")));
+    }
+
+    [Fact]
+    public void RenameLegacyDesktopFolder_RefusesConflictsWithoutOverwritingFiles()
+    {
+        var desktop = Path.Combine(_root, "Desktop");
+        var oldRoot = Path.Combine(desktop, "KEEPER");
+        var newRoot = Path.Combine(desktop, "Keeper Data");
+        var oldAlias = Path.Combine(oldRoot, "Aliases", ".keeper-open-same");
+        var newAlias = Path.Combine(newRoot, "Aliases", ".keeper-open-same");
+        Directory.CreateDirectory(oldAlias);
+        Directory.CreateDirectory(newAlias);
+        File.WriteAllText(Path.Combine(oldAlias, "report.docx"), "source data");
+        File.WriteAllText(Path.Combine(newAlias, "report.docx"), "destination data");
+
+        Assert.Throws<IOException>(() =>
+            KeeperStoragePaths.RenameLegacyDesktopFolder(oldRoot, newRoot));
+
+        Assert.Equal("source data", File.ReadAllText(Path.Combine(oldAlias, "report.docx")));
+        Assert.Equal("destination data", File.ReadAllText(Path.Combine(newAlias, "report.docx")));
+    }
+
     public void Dispose()
     {
         try
