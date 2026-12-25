@@ -2,6 +2,10 @@
 
 ## Current build
 
+The **File Encryption** workspace creates authenticated encrypted copies using AES-256-GCM with PBKDF2-HMAC-SHA256 key derivation (600,000 iterations), per-file random salt and nonce prefix, and authenticated 4 MiB records. Encrypted files use the versioned `.keeperenc` format (`KPRF0001`). The filename metadata is encrypted and authenticated; decryption does not publish the restored file until the final authenticated record and end-of-file check pass. Existing outputs are never overwritten.
+
+This content-encryption feature is separate from **Protect File** below. **Protect File** remains a Shell password prompt workflow and does not encrypt file contents.
+
 The current build implements a **Windows Explorer/Shell double-click gate** for files registered through KEEPER.
 
 - KEEPER stores a salted PBKDF2-HMAC-SHA256 password verifier in the current user's local application data.
