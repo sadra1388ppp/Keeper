@@ -1,4 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Windows.Input;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -22,6 +25,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        UpdateTransformControls();
+        UpdateTransformStats();
 
         _settings = _dataStore.LoadSettings();
 
@@ -266,9 +271,9 @@ public partial class MainWindow : Window
 
     private void DashboardProtect_Click(object sender, RoutedEventArgs e) => NavigateTo(1);
 
-    private void DashboardFiles_Click(object sender, RoutedEventArgs e) => NavigateTo(2);
+    private void DashboardFiles_Click(object sender, RoutedEventArgs e) => NavigateTo(3);
 
-    private void DashboardActivity_Click(object sender, RoutedEventArgs e) => NavigateTo(3);
+    private void DashboardActivity_Click(object sender, RoutedEventArgs e) => NavigateTo(4);
 
     private void NavigateTo(int index)
     {
@@ -278,8 +283,9 @@ public partial class MainWindow : Window
         {
             0 => ("Dashboard", "Manage your files and recent activity."),
             1 => ("Protect File", "Set a password for a file."),
-            2 => ("Protected Files", "Manage your protected files."),
-            3 => ("Activity", "Review file-access events."),
+            2 => ("Encrypt & Decrypt", "Use Zyven text tools and AES-256-GCM encryption."),
+            3 => ("Protected Files", "Manage your protected files."),
+            4 => ("Activity", "Review file-access events."),
             _ => ("Settings", "Adjust KEEPER for this computer.")
         };
 
@@ -292,9 +298,254 @@ public partial class MainWindow : Window
     {
         DashboardNav.Style = (Style)FindResource(selectedIndex == 0 ? "NavigationButtonActive" : "NavigationButton");
         ProtectFileNav.Style = (Style)FindResource(selectedIndex == 1 ? "NavigationButtonActive" : "NavigationButton");
-        ProtectedFilesNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
-        ActivityNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
-        SettingsNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
+        EncryptDecryptNav.Style = (Style)FindResource(selectedIndex == 2 ? "NavigationButtonActive" : "NavigationButton");
+        ProtectedFilesNav.Style = (Style)FindResource(selectedIndex == 3 ? "NavigationButtonActive" : "NavigationButton");
+        ActivityNav.Style = (Style)FindResource(selectedIndex == 4 ? "NavigationButtonActive" : "NavigationButton");
+        SettingsNav.Style = (Style)FindResource(selectedIndex == 5 ? "NavigationButtonActive" : "NavigationButton");
+    }
+
+    private string SelectedTransformMethod =>
+        (TransformMethodComboBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Base64";
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (MainTabs is null || MainTabs.SelectedIndex != 2)
+            return;
+
+        ModifierKeys modifiers = Keyboard.Modifiers;
+        bool controlPressed = (modifiers & ModifierKeys.Control) != 0;
+        bool shiftPressed = (modifiers & ModifierKeys.Shift) != 0;
+
+        if (!controlPressed)
+            return;
+
+        if (e.Key == Key.Enter)
+        {
+            if (shiftPressed)
+                TransformDecode_Click(this, new RoutedEventArgs());
+            else
+                TransformEncode_Click(this, new RoutedEventArgs());
+
+            e.Handled = true;
+            return;
+        }
+
+        if (modifiers == ModifierKeys.Control && e.Key == Key.L)
+        {
+            TransformClear_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+            return;
+        }
+
+        if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.C)
+        {
+            TransformCopy_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
+
+    private void TransformMethodComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TransformMethodComboBox.SelectedItem is null || TransformStatusText is null)
+            return;
+
+        UpdateTransformControls();
+        SetTransformStatus($"{SelectedTransformMethod} selected.");
+    }
+
+    private void UpdateTransformControls()
+    {
+        if (TransformMethodComboBox is null || TransformHintText is null)
+            return;
+
+        string format = SelectedTransformMethod;
+        TransformHintText.Text = TextTransformService.GetHint(format);
+        bool requiresSecret = TextTransformService.RequiresSecret(format);
+
+        TransformSecretPanel.Visibility = requiresSecret ? Visibility.Visible : Visibility.Collapsed;
+        TransformSecretLabel.Text = TextTransformService.GetSecretLabel(format);
+        TransformSecretHintText.Text = TextTransformService.GetSecretHint(format);
+
+        bool isAes = format == "AES-256-GCM";
+        TransformEncodeButton.Content = isAes ? "Encrypt →" : "Encode →";
+        TransformDecodeButton.Content = isAes ? "← Decrypt" : "← Decode";
+        TransformInputTextBox.ToolTip = isAes
+            ? "Enter the text you want to encrypt."
+            : "Type or paste text here.";
+    }
+
+    private void TransformInputTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        UpdateTransformStats();
+    }
+
+    private void UpdateTransformStats()
+    {
+        if (TransformInputTextBox is null || TransformOutputTextBox is null)
+            return;
+
+        TransformInputStatsText.Text = $"{TransformInputTextBox.Text.Length:N0} characters";
+        TransformOutputStatsText.Text = $"{TransformOutputTextBox.Text.Length:N0} characters";
+    }
+
+    private void TransformEncode_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(TransformInputTextBox.Text))
+        {
+            SetTransformStatus("Nothing to encode or encrypt.");
+            TransformInputTextBox.Focus();
+            return;
+        }
+
+        try
+        {
+            TransformOutputTextBox.Text = TextTransformService.Encode(
+                TransformInputTextBox.Text,
+                SelectedTransformMethod,
+                TransformSecretBox.Password);
+
+            string status = SelectedTransformMethod switch
+            {
+                "AES-256-GCM" => "Text encrypted with AES-256-GCM. Keep the password safe; KEEPER cannot recover it.",
+                "JWT" => "JWT created and signed with HS256. JWT payloads are signed, not encrypted.",
+                _ => $"Encoded with {SelectedTransformMethod}."
+            };
+
+            SetTransformStatus(status);
+            UpdateTransformStats();
+        }
+        catch (JsonException)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus("JWT input must be valid JSON.");
+            UpdateTransformStats();
+        }
+        catch (ArgumentException)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus($"{SelectedTransformMethod} requires a non-empty secret or password.");
+            UpdateTransformStats();
+        }
+        catch (InvalidOperationException)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus("JWT encoding requires a JSON object and a secret.");
+            UpdateTransformStats();
+        }
+        catch (Exception exception)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus($"Encoding failed: {exception.Message}");
+            UpdateTransformStats();
+        }
+    }
+
+    private void TransformDecode_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(TransformInputTextBox.Text))
+        {
+            SetTransformStatus("Nothing to decode or decrypt.");
+            TransformInputTextBox.Focus();
+            return;
+        }
+
+        try
+        {
+            TextTransformResult result = TextTransformService.Decode(
+                TransformInputTextBox.Text,
+                SelectedTransformMethod,
+                TransformSecretBox.Password);
+
+            TransformOutputTextBox.Text = result.Output;
+
+            string status = SelectedTransformMethod switch
+            {
+                "AES-256-GCM" => "Text decrypted and authentication verified.",
+                "JWT" when !result.JwtSignatureChecked =>
+                    "JWT decoded without signature verification. Do not trust this token yet.",
+                "JWT" when result.JwtSignatureValid =>
+                    "JWT decoded and HS256 signature verified.",
+                "JWT" =>
+                    "JWT decoded, but the HS256 signature is INVALID. Do not trust this token.",
+                _ => $"Decoded with {SelectedTransformMethod}."
+            };
+
+            SetTransformStatus(status);
+            UpdateTransformStats();
+        }
+        catch (CryptographicException)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus("Decryption failed: wrong password or the encrypted text was modified.");
+            UpdateTransformStats();
+        }
+        catch (FormatException)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus($"Invalid {SelectedTransformMethod} input.");
+            UpdateTransformStats();
+        }
+        catch (JsonException)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus("The JWT contains invalid JSON.");
+            UpdateTransformStats();
+        }
+        catch (ArgumentException)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus($"{SelectedTransformMethod} requires the correct secret or password.");
+            UpdateTransformStats();
+        }
+        catch (Exception exception)
+        {
+            TransformOutputTextBox.Clear();
+            SetTransformStatus($"Decoding failed: {exception.Message}");
+            UpdateTransformStats();
+        }
+    }
+
+    private void TransformCopy_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(TransformOutputTextBox.Text))
+        {
+            SetTransformStatus("There is no output to copy.");
+            return;
+        }
+
+        try
+        {
+            Clipboard.SetText(TransformOutputTextBox.Text);
+            SetTransformStatus("Output copied to clipboard.");
+        }
+        catch (Exception exception)
+        {
+            SetTransformStatus($"Could not copy output: {exception.Message}");
+        }
+    }
+
+    private void TransformSwap_Click(object sender, RoutedEventArgs e)
+    {
+        (TransformInputTextBox.Text, TransformOutputTextBox.Text) =
+            (TransformOutputTextBox.Text, TransformInputTextBox.Text);
+
+        UpdateTransformStats();
+        SetTransformStatus("Input and output swapped.");
+    }
+
+    private void TransformClear_Click(object sender, RoutedEventArgs e)
+    {
+        TransformInputTextBox.Clear();
+        TransformOutputTextBox.Clear();
+        UpdateTransformStats();
+        SetTransformStatus("Text workspace cleared.");
+        TransformInputTextBox.Focus();
+    }
+
+    private void SetTransformStatus(string message)
+    {
+        TransformStatusText.Text = message;
+        SetStatus(message);
     }
 
     private void BrowseProtectFile_Click(object sender, RoutedEventArgs e)
