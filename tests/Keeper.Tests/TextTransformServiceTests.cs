@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Xunit;
 using Keeper.Desktop.Services;
 
 namespace Keeper.Tests;
