@@ -152,14 +152,12 @@
                         <TextBlock Text="KEEPER"
                                    Foreground="#F0FFF5"
                                    FontSize="13"
-                                   FontWeight="Bold"
-                                   CharacterSpacing="90"/>
+                                   FontWeight="Bold"/>
                         <TextBlock Text="SECURE FILE ACCESS"
                                    Foreground="#789987"
                                    FontSize="9"
                                    FontWeight="SemiBold"
-                                   Margin="0,3,0,0"
-                                   CharacterSpacing="110"/>
+                                   Margin="0,3,0,0"/>
                     </StackPanel>
 
                     <StackPanel Grid.Column="2"
@@ -210,8 +208,7 @@
                         <TextBlock Text="PRIVATE FILE ACCESS"
                                    Foreground="#8BE5B0"
                                    FontSize="9"
-                                   FontWeight="Bold"
-                                   CharacterSpacing="80"/>
+                                   FontWeight="Bold"/>
                     </StackPanel>
                 </Border>
 
@@ -270,8 +267,7 @@
                     <TextBlock Text="FILE PASSWORD"
                                Foreground="#C5D8CC"
                                FontSize="10"
-                               FontWeight="Bold"
-                               CharacterSpacing="75"/>
+                               FontWeight="Bold"/>
                     <TextBlock Text="REQUIRED"
                                Foreground="#718E7D"
                                FontSize="9"
