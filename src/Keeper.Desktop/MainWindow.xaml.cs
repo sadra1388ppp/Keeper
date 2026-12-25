@@ -345,7 +345,7 @@ public partial class MainWindow : Window
 
     private void TransformMethodComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (TransformMethodComboBox.SelectedItem is null || TransformStatusText is null)
+        if (TransformMethodComboBox.SelectedItem is null)
             return;
 
         UpdateTransformControls();
@@ -449,41 +449,41 @@ public partial class MainWindow : Window
             return;
         }
 
-        string password = string.Empty;
-        if (!TryPromptForAesPassword(isEncryption: false, out password))
+        if (SelectedTransformMethod == "AES-256-GCM")
+        {
+            var dialog = new AesPasswordDialog(
+                isEncryption: false,
+                encryptedText: TransformInputTextBox.Text)
+            {
+                Owner = this
+            };
+
+            if (dialog.ShowDialog() != true)
+            {
+                SetTransformStatus("Decryption canceled.");
+                return;
+            }
+
+            TransformOutputTextBox.Text = dialog.DecryptedText;
+            SetTransformStatus("Text decrypted and authentication verified.");
+            UpdateTransformStats();
             return;
+        }
 
         try
         {
             TextTransformResult result = TextTransformService.Decode(
                 TransformInputTextBox.Text,
-                SelectedTransformMethod,
-                password);
+                SelectedTransformMethod);
 
             TransformOutputTextBox.Text = result.Output;
-            string status = SelectedTransformMethod == "AES-256-GCM"
-                ? "Text decrypted and authentication verified."
-                : $"Decoded with {SelectedTransformMethod}.";
-
-            SetTransformStatus(status);
-            UpdateTransformStats();
-        }
-        catch (CryptographicException)
-        {
-            TransformOutputTextBox.Clear();
-            SetTransformStatus("Decryption failed: wrong password or the encrypted text was modified.");
+            SetTransformStatus($"Decoded with {SelectedTransformMethod}.");
             UpdateTransformStats();
         }
         catch (FormatException)
         {
             TransformOutputTextBox.Clear();
             SetTransformStatus($"Invalid {SelectedTransformMethod} input.");
-            UpdateTransformStats();
-        }
-        catch (ArgumentException)
-        {
-            TransformOutputTextBox.Clear();
-            SetTransformStatus("The correct password is required.");
             UpdateTransformStats();
         }
         catch (Exception exception)
@@ -533,7 +533,6 @@ public partial class MainWindow : Window
 
     private void SetTransformStatus(string message)
     {
-        TransformStatusText.Text = message;
         SetStatus(message);
     }
 
