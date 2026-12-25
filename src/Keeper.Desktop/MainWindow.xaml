@@ -384,7 +384,7 @@
 
                 <!-- ENCRYPT & DECRYPT -->
                 <TabItem>
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid>
                         <Grid Margin="0,4,0,16">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -560,7 +560,7 @@
                                 </StackPanel>
                             </Border>
                         </Grid>
-                    </ScrollViewer>
+                    </Grid>
                 </TabItem>
 
                 <!-- PROTECTED FILES -->
