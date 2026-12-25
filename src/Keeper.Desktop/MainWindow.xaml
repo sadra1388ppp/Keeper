@@ -10,7 +10,7 @@
         FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         Loaded="Window_Loaded" SourceInitialized="Window_SourceInitialized" SizeChanged="Window_SizeChanged"
-        Closing="Window_Closing">
+        Closing="Window_Closing" PreviewKeyDown="MainWindow_PreviewKeyDown">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="42" ResizeBorderThickness="6"
                             GlassFrameThickness="0" CornerRadius="0"
@@ -106,14 +106,21 @@
                             <TextBlock Text="Protect File" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ProtectedFilesNav" Style="{StaticResource NavigationButton}" Tag="2"
+                    <Button x:Name="EncryptDecryptNav" Style="{StaticResource NavigationButton}" Tag="2"
+                            Click="Navigate_Click" HorizontalContentAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
+                            <TextBlock Text="Encrypt &amp; Decrypt" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ProtectedFilesNav" Style="{StaticResource NavigationButton}" Tag="3"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
                             <TextBlock Text="Protected Files" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="3"
+                    <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="4"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="◷" FontSize="18" Width="32" VerticalAlignment="Center"/>
@@ -123,7 +130,7 @@
                 </StackPanel>
 
                 <Button x:Name="SettingsNav" Grid.Row="2"
-                        Style="{StaticResource NavigationButton}" Tag="4"
+                        Style="{StaticResource NavigationButton}" Tag="5"
                         Click="Navigate_Click" HorizontalContentAlignment="Left">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
@@ -370,6 +377,190 @@
                                             MinHeight="52" HorizontalAlignment="Stretch"
                                             FontWeight="Bold" FontSize="13"/>
                                 </Grid>
+                            </Border>
+                        </Grid>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- ENCRYPT & DECRYPT -->
+                <TabItem>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid Margin="0,4,0,16">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <Border Grid.Row="0" Style="{StaticResource CardSurface}" Padding="18" Margin="0,0,0,14">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="190"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Row="0" Grid.ColumnSpan="4" Margin="0,0,0,14">
+                                        <TextBlock Text="TEXT TOOLKIT" Foreground="{DynamicResource AccentBrush}"
+                                                   FontSize="10" FontWeight="Bold"/>
+                                        <TextBlock Text="Encode, decode and protect text"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   FontSize="20" FontWeight="SemiBold" Margin="0,5,0,0"/>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="FORMAT"
+                                               Foreground="{DynamicResource TextMuted}" FontSize="10"
+                                               FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                                    <ComboBox x:Name="TransformMethodComboBox" Grid.Row="1" Grid.Column="1"
+                                              SelectedIndex="0" Height="44" Padding="10,6"
+                                              Background="{DynamicResource InputBackground}"
+                                              Foreground="{DynamicResource TextPrimary}"
+                                              BorderBrush="{DynamicResource LineBrush}"
+                                              FontSize="13" FontWeight="SemiBold"
+                                              SelectionChanged="TransformMethodComboBox_SelectionChanged">
+                                        <ComboBoxItem Content="Base64"/>
+                                        <ComboBoxItem Content="URL"/>
+                                        <ComboBoxItem Content="Hex"/>
+                                        <ComboBoxItem Content="Base32"/>
+                                        <ComboBoxItem Content="Base58"/>
+                                        <ComboBoxItem Content="HTML"/>
+                                        <ComboBoxItem Content="Binary"/>
+                                        <ComboBoxItem Content="ROT13"/>
+                                        <ComboBoxItem Content="JSON Escape"/>
+                                        <ComboBoxItem Content="JWT"/>
+                                        <ComboBoxItem Content="AES-256-GCM"/>
+                                    </ComboBox>
+                                    <StackPanel Grid.Row="1" Grid.Column="3" Orientation="Horizontal"
+                                                VerticalAlignment="Center">
+                                        <Button Content="Swap" Style="{StaticResource SecondaryButton}"
+                                                Click="TransformSwap_Click" Padding="13,9"/>
+                                        <Button Content="Clear" Style="{StaticResource SecondaryButton}"
+                                                Click="TransformClear_Click" Padding="13,9" Margin="8,0,0,0"/>
+                                        <Button Content="Copy output" Style="{StaticResource SecondaryButton}"
+                                                Click="TransformCopy_Click" Padding="13,9" Margin="8,0,0,0"/>
+                                    </StackPanel>
+
+                                    <TextBlock x:Name="TransformHintText" Grid.Row="2" Grid.ColumnSpan="4"
+                                               Text="Plain text to encode, or Base64 to decode."
+                                               Foreground="{DynamicResource TextMuted}" FontSize="11"
+                                               Margin="0,12,0,0" TextWrapping="Wrap"/>
+
+                                    <Border x:Name="TransformSecretPanel" Grid.Row="3" Grid.ColumnSpan="4"
+                                            Visibility="Collapsed" Margin="0,13,0,0" Padding="12"
+                                            Background="{DynamicResource InputBackground}"
+                                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                            CornerRadius="9">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="260"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="TransformSecretLabel" Text="SECRET"
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       FontSize="10" FontWeight="Bold"
+                                                       VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                            <PasswordBox x:Name="TransformSecretBox" Grid.Column="1"
+                                                         Height="40" Padding="11,7"
+                                                         VerticalContentAlignment="Center"/>
+                                            <TextBlock x:Name="TransformSecretHintText" Grid.Column="2"
+                                                       Text="Use the same secret to verify the result."
+                                                       Foreground="{DynamicResource TextMuted}"
+                                                       FontSize="10" TextWrapping="Wrap"
+                                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <Grid Grid.Row="1">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="126"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Style="{StaticResource CardSurface}" Padding="15" Margin="0,0,7,0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="0" Margin="1,0,1,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Input" Style="{StaticResource SectionTitle}" FontSize="15"/>
+                                            <TextBlock Grid.Column="1" Text="01" Foreground="{DynamicResource AccentBrush}"
+                                                       FontSize="11" FontWeight="Bold"/>
+                                        </Grid>
+                                        <TextBox x:Name="TransformInputTextBox" Grid.Row="1"
+                                                 Style="{StaticResource TransformEditorStyle}"
+                                                 TextChanged="TransformInputTextBox_TextChanged"
+                                                 ToolTip="Type or paste text here"/>
+                                        <TextBlock x:Name="TransformInputStatsText" Grid.Row="2"
+                                                   Text="0 characters" Foreground="{DynamicResource TextMuted}"
+                                                   FontSize="10" Margin="2,10,0,0"/>
+                                    </Grid>
+                                </Border>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="7,0">
+                                    <Button x:Name="TransformEncodeButton" Content="Encode →"
+                                            Click="TransformEncode_Click" MinHeight="44"
+                                            Margin="0,0,0,10" Padding="8,10"/>
+                                    <Button x:Name="TransformDecodeButton" Content="← Decode"
+                                            Style="{StaticResource SecondaryButton}"
+                                            Click="TransformDecode_Click" MinHeight="44" Padding="8,10"/>
+                                </StackPanel>
+
+                                <Border Grid.Column="2" Style="{StaticResource CardSurface}" Padding="15" Margin="7,0,0,0">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="*"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid Grid.Row="0" Margin="1,0,1,10">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="Output" Style="{StaticResource SectionTitle}" FontSize="15"/>
+                                            <TextBlock Grid.Column="1" Text="02" Foreground="{DynamicResource AccentBrush}"
+                                                       FontSize="11" FontWeight="Bold"/>
+                                        </Grid>
+                                        <TextBox x:Name="TransformOutputTextBox" Grid.Row="1"
+                                                 Style="{StaticResource TransformEditorStyle}"
+                                                 IsReadOnly="True"
+                                                 ToolTip="The transformed result appears here"/>
+                                        <TextBlock x:Name="TransformOutputStatsText" Grid.Row="2"
+                                                   Text="0 characters" Foreground="{DynamicResource TextMuted}"
+                                                   FontSize="10" Margin="2,10,0,0"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+
+                            <Border Grid.Row="2" Style="{StaticResource CardSurface}" Padding="13" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock x:Name="TransformStatusText" Text="Ready."
+                                               Foreground="{DynamicResource TextPrimary}" FontSize="11"
+                                               TextWrapping="Wrap"/>
+                                    <TextBlock Text="Base64, URL, Hex, Base32, Base58, HTML, Binary and ROT13 are encodings, not encryption. JWT is signed, not encrypted. AES-256-GCM provides authenticated text encryption."
+                                               Foreground="{DynamicResource TextMuted}" FontSize="10"
+                                               TextWrapping="Wrap" Margin="0,7,0,0"/>
+                                    <TextBlock Text="Shortcuts: Ctrl+Enter Encode / Encrypt · Ctrl+Shift+Enter Decode / Decrypt · Ctrl+L Clear · Ctrl+Shift+C Copy"
+                                               Foreground="{DynamicResource TextMuted}" FontSize="10"
+                                               TextWrapping="Wrap" Margin="0,7,0,0"/>
+                                </StackPanel>
                             </Border>
                         </Grid>
                     </ScrollViewer>
