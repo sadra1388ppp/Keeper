@@ -34,6 +34,7 @@ public partial class MainWindow : Window
             _protectedFiles.Add(record);
 
         ActivityGrid.ItemsSource = _history;
+        DashboardActivityGrid.ItemsSource = _history.Take(5).ToList();
         ProtectedFilesList.ItemsSource = _protectedFiles;
 
         ApplyTheme();
@@ -123,15 +124,25 @@ public partial class MainWindow : Window
         if (sender is not FrameworkElement element || element.Tag is null)
             return;
 
-        var index = int.Parse(element.Tag.ToString()!);
+        NavigateTo(int.Parse(element.Tag.ToString()!));
+    }
+
+    private void DashboardProtect_Click(object sender, RoutedEventArgs e) => NavigateTo(1);
+
+    private void DashboardFiles_Click(object sender, RoutedEventArgs e) => NavigateTo(2);
+
+    private void DashboardActivity_Click(object sender, RoutedEventArgs e) => NavigateTo(3);
+
+    private void NavigateTo(int index)
+    {
         MainTabs.SelectedIndex = index;
 
         var page = index switch
         {
-            0 => ("Dashboard", "Manage access to your original files."),
-            1 => ("Protect File", "Add a password without changing the normal Windows app or file icon."),
+            0 => ("Dashboard", "Manage your files and recent activity."),
+            1 => ("Protect File", "Set a password for a file."),
             2 => ("Protected Files", "Manage your protected files."),
-            3 => ("Activity", "A local record of file-access events."),
+            3 => ("Activity", "Review file-access events."),
             _ => ("Settings", "Adjust KEEPER for this computer.")
         };
 
@@ -440,9 +451,13 @@ public partial class MainWindow : Window
 
     private void RefreshDashboard()
     {
-        ProtectedFilesCountText.Text = _protectionStore.GetAll().Count.ToString();
+        var protectedCount = _protectedFiles.Count;
+        ProtectedFilesCountText.Text = protectedCount.ToString();
         AccessEventsCountText.Text = _history.Count.ToString();
         ActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        DashboardActivityGrid.ItemsSource = _history.Take(5).ToList();
+        DashboardActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ProtectedFilesEmptyState.Visibility = protectedCount == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var latest = _history.OrderByDescending(entry => entry.Timestamp).FirstOrDefault();
         LatestActivityText.Text = latest is null
@@ -450,8 +465,12 @@ public partial class MainWindow : Window
             : latest.Operation + " / " + latest.FileName;
 
         LatestActivityDetailsText.Text = latest is null
-            ? "File-access events will appear here."
+            ? "No events have been recorded."
             : latest.TimestampText + "  /  " + latest.Status;
+
+        DashboardLatestEventStatusText.Text = latest is null
+            ? "No activity"
+            : latest.Status;
     }
 
     private static bool IsFileAccessEvent(ActivityEntry entry)
