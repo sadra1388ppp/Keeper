@@ -541,9 +541,11 @@ public sealed class FileEncryptionService
             if (File.Exists(path))
                 File.Delete(path);
         }
-        catch
+        catch (Exception exception)
         {
-            // Cleanup is best-effort; never replace the original operation error.
+            // Cleanup failure must not mask the cryptographic or I/O error that
+            // caused the operation to stop, but it must remain diagnosable.
+            KeeperDiagnostics.LogException(exception, "DeleteTemporaryFile");
         }
     }
 
