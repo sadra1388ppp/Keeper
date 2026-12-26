@@ -19,8 +19,12 @@ public partial class MainWindow : Window
     private readonly FileProtectionStore _protectionStore = new();
     private readonly SystemStatusService _systemStatusService = new();
     private readonly System.Windows.Threading.DispatcherTimer _dashboardRefreshTimer =
-        new() { Interval = TimeSpan.FromMilliseconds(200) };
+        new() { Interval = TimeSpan.FromMilliseconds(100) };
     private long _lastSystemMetricsRefreshSecond = -1;
+    private const int DashboardSparklineSampleLimit = 48;
+    private readonly List<double> _dashboardCpuHistory = [];
+    private readonly List<double> _dashboardMemoryHistory = [];
+    private readonly List<double> _dashboardDiskHistory = [];
     private readonly ObservableCollection<ActivityEntry> _history = [];
     private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
@@ -63,7 +67,7 @@ public partial class MainWindow : Window
             _protectedFiles.Add(record);
 
         ActivityGrid.ItemsSource = _history;
-        DashboardActivityGrid.ItemsSource = _history.Take(5).ToList();
+        DashboardActivityGrid.ItemsSource = _history.Take(3).ToList();
         ProtectedFilesList.ItemsSource = _protectedFiles;
 
         ApplyTheme();
@@ -1268,8 +1272,16 @@ public partial class MainWindow : Window
     private void RefreshDashboardSystemStatus()
     {
         var now = DateTime.Now;
-        DashboardClockText.Text = now.ToString("HH:mm:ss");
-        DashboardDateText.Text = now.ToString("dddd, dd MMMM yyyy");
+        DashboardDigitalClockText.Text = now.ToString("HH:mm:ss");
+        DashboardClockDateText.Text = now.ToString("ddd, dd MMM yyyy").ToUpperInvariant();
+
+        double seconds = now.Second + now.Millisecond / 1000d;
+        if (ClockSecondHand.RenderTransform is RotateTransform secondRotation)
+            secondRotation.Angle = seconds * 6d;
+        if (ClockMinuteHand.RenderTransform is RotateTransform minuteRotation)
+            minuteRotation.Angle = now.Minute * 6d + seconds / 10d;
+        if (ClockHourHand.RenderTransform is RotateTransform hourRotation)
+            hourRotation.Angle = (now.Hour % 12) * 30d + now.Minute * 0.5d + seconds / 120d;
 
         long currentSecond = now.Ticks / TimeSpan.TicksPerSecond;
         if (currentSecond == _lastSystemMetricsRefreshSecond)
@@ -1278,28 +1290,32 @@ public partial class MainWindow : Window
         _lastSystemMetricsRefreshSecond = currentSecond;
         var snapshot = _systemStatusService.Capture();
 
-        DashboardMachineNameText.Text = snapshot.MachineName;
-        DashboardOperatingSystemText.Text = snapshot.OperatingSystem;
-        DashboardProcessorText.Text =
-            $"{snapshot.LogicalProcessorCount} logical processors · {snapshot.Architecture}";
-
         DashboardSystemHealthStatusText.Text = snapshot.IsMonitoringAvailable
             ? "SYSTEM ONLINE"
             : "LIMITED DATA";
-
         DashboardSystemStatusIndicator.Fill = snapshot.IsMonitoringAvailable
+            ? (Brush)FindResource("SuccessBrush")
+            : (Brush)FindResource("WarningBrush");
+        DashboardSystemHealthStatusText.Foreground = snapshot.IsMonitoringAvailable
             ? (Brush)FindResource("SuccessBrush")
             : (Brush)FindResource("WarningBrush");
 
         if (snapshot.CpuUsagePercent is double cpuUsage)
         {
-            DashboardCpuValueText.Text = $"{cpuUsage:0}%";
-            DashboardCpuDetailText.Text = "Total processor utilization";
+            UpdateDashboardMetric(
+                DashboardCpuValueText,
+                DashboardCpuDetailText,
+                DashboardCpuSparklineFill,
+                DashboardCpuSparklineGlow,
+                DashboardCpuSparkline,
+                _dashboardCpuHistory,
+                cpuUsage,
+                $"{snapshot.LogicalProcessorCount} logical processors · {snapshot.Architecture}");
         }
         else
         {
-            DashboardCpuValueText.Text = "…";
-            DashboardCpuDetailText.Text = "Sampling processor activity";
+            DashboardCpuValueText.Text = "—";
+            DashboardCpuDetailText.Text = "Sampling processor activity…";
         }
 
         if (snapshot.TotalPhysicalMemoryBytes is ulong totalMemory && totalMemory > 0 &&
@@ -1308,13 +1324,19 @@ public partial class MainWindow : Window
         {
             ulong usedMemory = totalMemory - availableMemory;
             double memoryUsage = usedMemory * 100d / totalMemory;
-            DashboardMemoryValueText.Text = $"{memoryUsage:0}%";
-            DashboardMemoryDetailText.Text =
-                $"{FormatSystemBytes(usedMemory)} / {FormatSystemBytes(totalMemory)} used";
+            UpdateDashboardMetric(
+                DashboardMemoryValueText,
+                DashboardMemoryDetailText,
+                DashboardMemorySparklineFill,
+                DashboardMemorySparklineGlow,
+                DashboardMemorySparkline,
+                _dashboardMemoryHistory,
+                memoryUsage,
+                $"{FormatSystemBytes(usedMemory)} / {FormatSystemBytes(totalMemory)} used");
         }
         else
         {
-            DashboardMemoryValueText.Text = "—";
+            DashboardMemoryValueText.Text = "N/A";
             DashboardMemoryDetailText.Text = "Physical memory unavailable";
         }
 
@@ -1324,19 +1346,131 @@ public partial class MainWindow : Window
         {
             ulong usedDrive = totalDrive - availableDrive;
             double diskUsage = usedDrive * 100d / totalDrive;
-            DashboardDiskValueText.Text = $"{diskUsage:0}%";
-            DashboardDiskDetailText.Text =
-                $"{snapshot.SystemDrive} · {FormatSystemBytes(availableDrive)} free";
+            UpdateDashboardMetric(
+                DashboardDiskValueText,
+                DashboardDiskDetailText,
+                DashboardDiskSparklineFill,
+                DashboardDiskSparklineGlow,
+                DashboardDiskSparkline,
+                _dashboardDiskHistory,
+                diskUsage,
+                $"{snapshot.SystemDrive} · {FormatSystemBytes(availableDrive)} free");
         }
         else
         {
-            DashboardDiskValueText.Text = "—";
+            DashboardDiskValueText.Text = "N/A";
             DashboardDiskDetailText.Text = "System drive unavailable";
         }
 
-        DashboardUptimeValueText.Text = FormatSystemUptime(snapshot.Uptime);
-        DashboardUptimeDetailText.Text =
-            $"Since boot · {snapshot.Uptime:hh\\:mm\\:ss}";
+        SystemUptimeValueText.Text = FormatSystemUptime(snapshot.Uptime);
+        SystemUptimeDetailText.Text = $"Since boot · {snapshot.Uptime:hh\\:mm\\:ss}";
+    }
+
+    private void UpdateDashboardMetric(
+        TextBlock valueText,
+        TextBlock detailText,
+        System.Windows.Shapes.Path fillPath,
+        System.Windows.Shapes.Path glowPath,
+        System.Windows.Shapes.Path linePath,
+        List<double> history,
+        double percentage,
+        string detail)
+    {
+        double safePercentage = Math.Clamp(percentage, 0d, 100d);
+        valueText.Text = $"{safePercentage:0}%";
+        detailText.Text = detail;
+
+        var metricBrush = (Brush)FindResource(safePercentage >= 90d
+            ? "WarningBrush"
+            : "AccentBrush");
+        valueText.Foreground = metricBrush;
+
+        fillPath.Fill = (Brush)FindResource("AccentSoftBrush");
+        glowPath.Stroke = metricBrush;
+        linePath.Stroke = metricBrush;
+
+        AddDashboardSparklineSample(history, safePercentage);
+        RefreshDashboardSparkline(history, fillPath, glowPath, linePath);
+    }
+
+    private static void AddDashboardSparklineSample(List<double> history, double sample)
+    {
+        if (double.IsNaN(sample) || double.IsInfinity(sample))
+            return;
+
+        history.Add(Math.Clamp(sample, 0d, 100d));
+        if (history.Count > DashboardSparklineSampleLimit)
+            history.RemoveAt(0);
+    }
+
+    private static void RefreshDashboardSparkline(
+        IReadOnlyList<double> history,
+        System.Windows.Shapes.Path fillPath,
+        System.Windows.Shapes.Path glowPath,
+        System.Windows.Shapes.Path linePath)
+    {
+        var line = BuildDashboardSparklineGeometry(history, closeToBaseline: false);
+        var fill = BuildDashboardSparklineGeometry(history, closeToBaseline: true);
+        linePath.Data = line;
+        glowPath.Data = line;
+        fillPath.Data = fill;
+    }
+
+    private static Geometry? BuildDashboardSparklineGeometry(
+        IReadOnlyList<double> history,
+        bool closeToBaseline)
+    {
+        if (history.Count < 2)
+            return null;
+
+        const double width = 100d;
+        const double height = 34d;
+        const double topPadding = 4d;
+        const double bottomPadding = 3d;
+        double plotHeight = height - topPadding - bottomPadding;
+        var points = new Point[history.Count];
+
+        for (int i = 0; i < history.Count; i++)
+        {
+            double x = width * i / (history.Count - 1d);
+            double y = height - bottomPadding -
+                       (Math.Clamp(history[i], 0d, 100d) / 100d * plotHeight);
+            points[i] = new Point(x, y);
+        }
+
+        var figure = new PathFigure
+        {
+            StartPoint = points[0],
+            IsClosed = closeToBaseline,
+            IsFilled = closeToBaseline
+        };
+
+        for (int i = 0; i < points.Length - 1; i++)
+        {
+            Point previous = points[Math.Max(0, i - 1)];
+            Point current = points[i];
+            Point next = points[i + 1];
+            Point following = points[Math.Min(points.Length - 1, i + 2)];
+
+            var controlOne = new Point(
+                current.X + (next.X - previous.X) / 6d,
+                current.Y + (next.Y - previous.Y) / 6d);
+            var controlTwo = new Point(
+                next.X - (following.X - current.X) / 6d,
+                next.Y - (following.Y - current.Y) / 6d);
+
+            figure.Segments.Add(new BezierSegment(controlOne, controlTwo, next, true));
+        }
+
+        if (closeToBaseline)
+        {
+            figure.Segments.Add(new LineSegment(new Point(width, height), true));
+            figure.Segments.Add(new LineSegment(new Point(0d, height), true));
+        }
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return geometry;
     }
 
     private static string FormatSystemBytes(ulong bytes)
@@ -1357,9 +1491,9 @@ public partial class MainWindow : Window
     private static string FormatSystemUptime(TimeSpan uptime)
     {
         if (uptime.TotalDays >= 1)
-            return $"{(int)uptime.TotalDays}d {uptime.Hours:00}h";
+            return $"{(int)uptime.TotalDays}d {uptime.Hours:00}h {uptime.Minutes:00}m";
 
-        return $"{uptime.Hours:00}h {uptime.Minutes:00}m";
+        return $"{uptime.Hours:00}h {uptime.Minutes:00}m {uptime.Seconds:00}s";
     }
 
     private void RefreshDashboard()
