@@ -29,23 +29,33 @@ public partial class AccessPromptWindow : Window
             return;
         }
 
-        _record = _store.Find(_filePath);
-        if (_record is null)
+        try
         {
-            // The context-menu command can also be chosen for an unprotected file
-            // of a type KEEPER has seen before. Forward it to the saved normal app.
-            var defaultApplication = _store.GetDefaultApplicationForExtension(Path.GetExtension(_filePath));
-            if (!TryOpenOriginal(defaultApplication))
+            _record = _store.Find(_filePath);
+            if (_record is null)
             {
-                ShowError("No saved KEEPER password policy or original application was found for this file.");
-                SetPasswordControlsEnabled(false);
+                // The context-menu command can also be chosen for an unprotected file
+                // of a type KEEPER has seen before. Forward it to the saved normal app.
+                var defaultApplication = _store.GetDefaultApplicationForExtension(Path.GetExtension(_filePath));
+                if (!TryOpenOriginal(defaultApplication))
+                {
+                    ShowError("No saved KEEPER password policy or original application was found for this file.");
+                    SetPasswordControlsEnabled(false);
+                }
+
+                return;
             }
 
-            return;
+            FilePasswordBox.Focus();
+            Keyboard.Focus(FilePasswordBox);
         }
-
-        FilePasswordBox.Focus();
-        Keyboard.Focus(FilePasswordBox);
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "LoadProtectedFileRecord");
+            ShowError(
+                "KEEPER could not read its protected-file database. No file was opened, and the original database was preserved.");
+            SetPasswordControlsEnabled(false);
+        }
     }
 
     private void Unlock_Click(object sender, RoutedEventArgs e)
