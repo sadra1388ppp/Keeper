@@ -694,6 +694,21 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (password.Length > PasswordTools.MaximumPasswordLength)
+        {
+            ShowMessage($"Passwords cannot exceed {PasswordTools.MaximumPasswordLength} characters.", "Password too long");
+            FileEncryptionPasswordBox.Focus();
+            return;
+        }
+
+        if (_fileEncryptionIsEncrypt &&
+            password.Length < PasswordTools.MinimumNewPasswordLength)
+        {
+            ShowMessage($"Use at least {PasswordTools.MinimumNewPasswordLength} characters for a new encryption password.", "Password too short");
+            FileEncryptionPasswordBox.Focus();
+            return;
+        }
+
         if (_fileEncryptionIsEncrypt &&
             !string.Equals(password, FileEncryptionConfirmPasswordBox.Password, StringComparison.Ordinal))
         {
@@ -907,6 +922,20 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(password))
             {
                 ShowMessage("Enter a password for this file.");
+                ProtectPassword.Focus();
+                return;
+            }
+
+            if (password.Length > PasswordTools.MaximumPasswordLength)
+            {
+                ShowMessage($"Passwords cannot exceed {PasswordTools.MaximumPasswordLength} characters.");
+                ProtectPassword.Focus();
+                return;
+            }
+
+            if (password.Length < PasswordTools.MinimumNewPasswordLength)
+            {
+                ShowMessage($"Use at least {PasswordTools.MinimumNewPasswordLength} characters for a new file password.");
                 ProtectPassword.Focus();
                 return;
             }
