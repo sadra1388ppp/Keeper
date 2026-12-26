@@ -694,9 +694,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (password.Length > PasswordTools.MaximumPasswordLength)
+        int maximumPasswordLength = _fileEncryptionIsEncrypt
+            ? PasswordTools.MaximumPasswordLength
+            : PasswordTools.MaximumExistingPasswordLength;
+        if (password.Length > maximumPasswordLength)
         {
-            ShowMessage($"Passwords cannot exceed {PasswordTools.MaximumPasswordLength} characters.", "Password too long");
+            ShowMessage($"Passwords cannot exceed {maximumPasswordLength} characters.", "Password too long");
             FileEncryptionPasswordBox.Focus();
             return;
         }
