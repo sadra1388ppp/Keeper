@@ -8,6 +8,7 @@ This content-encryption feature is separate from **Protect File** below. **Prote
 
 The current build implements a **Windows Explorer/Shell double-click gate** for files registered through KEEPER.
 
+- New Protect File passwords must contain at least 12 characters (maximum 1,024). Existing records continue to accept their original passwords.
 - KEEPER stores a salted PBKDF2-HMAC-SHA256 password verifier in the current user's local application data.
 - The original file contents are not encrypted or rewritten.
 - Windows file associations are per extension. If KEEPER is selected as the default opener for an extension, all files with that extension are routed through KEEPER when opened from Explorer.
