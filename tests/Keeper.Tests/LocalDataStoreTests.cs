@@ -10,6 +10,30 @@ public sealed class LocalDataStoreTests : IDisposable
         Path.GetTempPath(), "Keeper.LocalData.Tests", Guid.NewGuid().ToString("N"));
 
     [Fact]
+    public void LoadSettings_PreservesDamagedFileBeforeSavingDefaults()
+    {
+        Directory.CreateDirectory(_root);
+        var settingsPath = Path.Combine(_root, "settings.json");
+        const string damagedContents = "{ not a valid settings document";
+        File.WriteAllText(settingsPath, damagedContents);
+
+        var store = new LocalDataStore(_root);
+        var settings = store.LoadSettings();
+
+        Assert.True(settings.IsDarkTheme);
+        var backup = Assert.Single(Directory.GetFiles(_root, "settings.json.corrupt-*"));
+        Assert.Equal(damagedContents, File.ReadAllText(backup));
+
+        store.SaveSettings(new KeeperSettings { IsDarkTheme = false });
+
+        var saved = System.Text.Json.JsonSerializer.Deserialize<KeeperSettings>(
+            File.ReadAllText(settingsPath));
+        Assert.NotNull(saved);
+        Assert.False(saved.IsDarkTheme);
+        Assert.Equal(damagedContents, File.ReadAllText(backup));
+    }
+
+    [Fact]
     public void AppendHistory_MergesEventsWrittenBySeparateStoreInstances()
     {
         var firstStore = new LocalDataStore(_root);
