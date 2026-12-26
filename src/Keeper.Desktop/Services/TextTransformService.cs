@@ -193,24 +193,50 @@ public static class TextTransformService
 
     private static byte[] DecodeBase32(string input)
     {
-        string normalized = input.Trim()
-            .Replace(" ", string.Empty)
-            .Replace("-", string.Empty)
-            .ToUpperInvariant();
+        string normalized = new(input
+            .Where(character => !char.IsWhiteSpace(character) && character != '-')
+            .ToArray());
+        normalized = normalized.ToUpperInvariant();
 
         if (normalized.Length == 0)
             return [];
 
+        int paddingIndex = normalized.IndexOf('=');
+        int dataLength = paddingIndex >= 0 ? paddingIndex : normalized.Length;
+        int paddingLength = normalized.Length - dataLength;
+        int remainder = dataLength % 8;
+        int requiredPadding = remainder switch
+        {
+            0 => 0,
+            2 => 6,
+            4 => 4,
+            5 => 3,
+            7 => 1,
+            _ => -1
+        };
+
+        if (requiredPadding < 0 ||
+            (paddingLength > 0 &&
+             (paddingLength != requiredPadding ||
+              normalized.Length % 8 != 0)) ||
+            (paddingLength == 0 && requiredPadding < 0))
+        {
+            throw new FormatException("Invalid Base32 length or padding.");
+        }
+
+        if (paddingIndex >= 0 &&
+            normalized.AsSpan(paddingIndex).IndexOfAnyExcept('=') >= 0)
+        {
+            throw new FormatException("Base32 padding must appear only at the end.");
+        }
+
         int buffer = 0;
         int bitsLeft = 0;
-        List<byte> bytes = new(normalized.Length * 5 / 8);
+        List<byte> bytes = new(dataLength * 5 / 8);
 
-        foreach (char character in normalized)
+        for (int i = 0; i < dataLength; i++)
         {
-            if (character == '=')
-                break;
-
-            int value = Base32Alphabet.IndexOf(character);
+            int value = Base32Alphabet.IndexOf(normalized[i]);
             if (value < 0)
                 throw new FormatException("Invalid Base32 character.");
 
@@ -223,6 +249,9 @@ public static class TextTransformService
                 bytes.Add((byte)((buffer >> bitsLeft) & 255));
             }
         }
+
+        if (bitsLeft > 0 && (buffer & ((1 << bitsLeft) - 1)) != 0)
+            throw new FormatException("Base32 input contains non-zero padding bits.");
 
         return bytes.ToArray();
     }
