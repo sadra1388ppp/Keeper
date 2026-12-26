@@ -232,9 +232,9 @@ public partial class MainWindow : Window
             var approval = MessageBox.Show(
                 this,
                 legacyAssociationNotice +
-                "This installation already has protected .KEEPER files. To make double-click show their KEEPER password prompt, Windows needs one per-user association for .KEEPER only. " +
-                "Existing Word, PDF, and other file associations will not be changed. Allow this setting?",
-                "Enable double-click for existing .KEEPER files",
+                "The .KEEPER double-click handler is missing or points to an older KEEPER installation. KEEPER can install or repair only its own per-user .KEEPER handler so double-click opens the password prompt. " +
+                "Existing Word, PDF, and other file associations will not be changed. No system-wide setting will be modified. Allow this repair?",
+                "Repair .KEEPER double-click",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
@@ -983,10 +983,10 @@ public partial class MainWindow : Window
                 var approval = MessageBox.Show(
                     this,
                     legacyAssociationNotice +
-                    "To make double-click open this protected file in KEEPER, Windows needs one per-user association for the .KEEPER extension. " +
+                    "To make double-click open this protected file in KEEPER, KEEPER needs to install or repair its own per-user .KEEPER handler. " +
                     "This affects only files ending in .KEEPER; it does not change .docx, .pdf, Word, Excel, or their icons. " +
                     "The KEEPER icon will be used for .KEEPER files. No system-wide setting or other file type will be changed.\n\n" +
-                    "Allow KEEPER to add this one setting for your Windows account?",
+                    "Allow KEEPER to install or repair this handler for your Windows account?",
                     "Allow .KEEPER file association",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
@@ -1022,7 +1022,7 @@ public partial class MainWindow : Window
 
             var openInstruction = "Double-click the .KEEPER file to open the KEEPER password prompt. After the correct password, the original application opens the file.";
 
-            var associationNote = "Only the .KEEPER association was added after your approval. The default applications for .docx, .pdf, and other original file types were not changed.";
+            var associationNote = "Only KEEPER's .KEEPER handler was installed or repaired after your approval. The default applications for .docx, .pdf, and other original file types were not changed.";
 
             ShowMessage(
                 "The password record was saved for " + record.FileName + ".\n\n" +
