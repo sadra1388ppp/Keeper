@@ -60,7 +60,7 @@ public sealed class FileProtectionStoreTests : IDisposable
         File.WriteAllText(filePath, "pdf placeholder");
 
         var store = new FileProtectionStore(Path.Combine(_root, "policy"));
-        store.Protect(filePath, "password!23", _fakeApplicationPath);
+        store.Protect(filePath, "password!23AB", _fakeApplicationPath);
 
         Assert.Equal(_fakeApplicationPath, store.GetDefaultApplicationForExtension(".pdf"));
     }
