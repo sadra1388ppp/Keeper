@@ -19,6 +19,8 @@ public sealed class FileProtectionStore
     private const int Iterations = 600_000;
     private const int MinimumAcceptedIterations = 100_000;
     private const int MaximumAcceptedIterations = 2_000_000;
+    private const long MaximumPolicyDatabaseBytes = 64L * 1024 * 1024;
+    private const int MaximumPolicyRecords = 50_000;
     private const int SaltSize = 16;
     private const int HashSize = 32;
 
@@ -446,6 +448,13 @@ public sealed class FileProtectionStore
         if (!File.Exists(_databasePath))
             return new ProtectionDatabase();
 
+        var databaseFile = new FileInfo(_databasePath);
+        if (databaseFile.Length > MaximumPolicyDatabaseBytes)
+        {
+            throw new InvalidDataException(
+                "KEEPER's protected-file database exceeds the supported size limit. The original database was preserved.");
+        }
+
         ProtectionDatabase? database;
         try
         {
@@ -463,12 +472,14 @@ public sealed class FileProtectionStore
         if (database is null ||
             database.Records is null ||
             database.DefaultApplications is null ||
-            database.Records.Any(record => record is null))
+            database.Records.Any(record => record is null) ||
+            database.Records.Count > MaximumPolicyRecords)
         {
             throw new InvalidDataException(
-                "KEEPER's protected-file database has an invalid structure. The original database was preserved.");
+                "KEEPER's protected-file database has an invalid structure or too many records. The original database was preserved.");
         }
 
+        var knownFilePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var record in database.Records)
         {
             if (string.IsNullOrWhiteSpace(record.FilePath) ||
@@ -495,6 +506,13 @@ public sealed class FileProtectionStore
             {
                 throw new InvalidDataException(
                     "KEEPER's protected-file database contains a relative file or application path. The original database was preserved.");
+            }
+
+            string normalizedFilePath = Path.GetFullPath(record.FilePath);
+            if (!knownFilePaths.Add(normalizedFilePath))
+            {
+                throw new InvalidDataException(
+                    "KEEPER's protected-file database contains duplicate protected-file paths. The original database was preserved.");
             }
         }
 
