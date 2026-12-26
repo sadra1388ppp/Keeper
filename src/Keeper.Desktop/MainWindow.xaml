@@ -9,7 +9,7 @@
         Foreground="{DynamicResource TextPrimary}"
         FontFamily="Segoe UI" FontSize="13"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        Loaded="Window_Loaded" SourceInitialized="Window_SourceInitialized" SizeChanged="Window_SizeChanged"
+        Loaded="Window_Loaded" Activated="Window_Activated" SourceInitialized="Window_SourceInitialized" SizeChanged="Window_SizeChanged"
         Closing="Window_Closing" PreviewKeyDown="MainWindow_PreviewKeyDown">
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="42" ResizeBorderThickness="6"
