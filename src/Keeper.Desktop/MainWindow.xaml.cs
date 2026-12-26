@@ -38,11 +38,20 @@ public partial class MainWindow : Window
 
         _settings = _dataStore.LoadSettings();
 
-        foreach (var item in _dataStore.LoadHistory()
-                     .Where(IsFileAccessEvent)
-                     .OrderByDescending(entry => entry.Timestamp))
+        try
         {
-            _history.Add(item);
+            foreach (var item in _dataStore.LoadHistory()
+                         .Where(IsFileAccessEvent)
+                         .OrderByDescending(entry => entry.Timestamp))
+            {
+                _history.Add(item);
+            }
+        }
+        catch (Exception exception)
+        {
+            // History is optional. Preserve an unreadable history file and still
+            // allow the user to access KEEPER's primary file features.
+            KeeperDiagnostics.LogException(exception, "LoadActivityHistory");
         }
 
         foreach (var record in _protectionStore.GetAll())
