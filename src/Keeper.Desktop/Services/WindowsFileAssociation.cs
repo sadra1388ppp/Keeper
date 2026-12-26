@@ -16,6 +16,8 @@ public static class WindowsFileAssociation
     private const string KeeperExtensionPath = @"Software\Classes\.KEEPER";
     private const string KeeperProgId = "KEEPER.PasswordProtectedFile.KeeperV3";
     private const string KeeperProgIdPath = @"Software\Classes\KEEPER.PasswordProtectedFile.KeeperV3";
+    private const string PreviousKeeperProgId = "KEEPER.PasswordProtectedFile";
+    private const string PreviousKeeperProgIdPath = @"Software\Classes\KEEPER.PasswordProtectedFile";
     private const string LegacyKeeperProgId = "Keeper.EncryptedPackage";
     private const string LegacyKeeperProgIdPath = @"Software\Classes\Keeper.EncryptedPackage";
     private const string UserChoicePath =
@@ -29,24 +31,38 @@ public static class WindowsFileAssociation
         if (!OperatingSystem.IsWindows())
             return false;
 
-        using var extension = Registry.CurrentUser.OpenSubKey(KeeperExtensionPath, writable: false);
-        var registeredProgId = extension?.GetValue(null) as string;
-        if (!string.Equals(registeredProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
-            return false;
+        try
+        {
+            var registeredProgId = GetCurrentExtensionProgId();
+            if (!IsKeeperProgId(registeredProgId))
+                return false;
 
-        using var userChoice = Registry.CurrentUser.OpenSubKey(UserChoicePath, writable: false);
-        var selectedProgId = userChoice?.GetValue("ProgId") as string;
-        if (!string.IsNullOrWhiteSpace(selectedProgId) &&
-            !string.Equals(selectedProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
+            var selectedProgId = GetUserChoiceProgId();
+            var effectiveProgId = string.IsNullOrWhiteSpace(selectedProgId)
+                ? registeredProgId
+                : selectedProgId;
+
+            // Windows UserChoice can stay pinned to an earlier KEEPER ProgID.
+            // Verify the exact command Windows will execute, including its path.
+            if (!IsKeeperProgId(effectiveProgId))
+                return false;
+
+            using var command = Registry.CurrentUser.OpenSubKey(
+                GetProgIdRegistryPath(effectiveProgId!) + @"\shell\open\command",
+                writable: false);
+            var commandLine = command?.GetValue(null) as string;
+
+            return IsKeeperOpenCommandCurrent(commandLine, GetOpenCommand());
+        }
+        catch (Exception exception) when (
+            exception is IOException
+                or UnauthorizedAccessException
+                or SecurityException
+                or InvalidOperationException
+                or ArgumentException)
         {
             return false;
         }
-
-        using var command = Registry.CurrentUser.OpenSubKey(
-            KeeperProgIdPath + @"\shell\open\command", writable: false);
-        var commandLine = command?.GetValue(null) as string;
-        return !string.IsNullOrWhiteSpace(commandLine) &&
-               commandLine.Contains("--open-file", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -58,25 +74,82 @@ public static class WindowsFileAssociation
         if (!OperatingSystem.IsWindows())
             return false;
 
-        using var extension = Registry.CurrentUser.OpenSubKey(KeeperExtensionPath, writable: false);
-        return IsLegacyKeeperProgId(extension?.GetValue(null) as string);
+        return IsLegacyKeeperProgId(GetCurrentExtensionProgId()) ||
+               IsLegacyKeeperProgId(GetUserChoiceProgId());
     }
 
     private static bool IsLegacyKeeperProgId(string? progId)
     {
+        if (string.Equals(progId, PreviousKeeperProgId, StringComparison.OrdinalIgnoreCase))
+        {
+            using var previousProgram = Registry.CurrentUser.OpenSubKey(
+                PreviousKeeperProgIdPath, writable: false);
+            var displayName = previousProgram?.GetValue(null) as string;
+            using var previousCommand = Registry.CurrentUser.OpenSubKey(
+                PreviousKeeperProgIdPath + @"\shell\open\command", writable: false);
+            var commandLine = previousCommand?.GetValue(null) as string;
+
+            return string.Equals(
+                       displayName, "KEEPER password-protected file", StringComparison.OrdinalIgnoreCase) &&
+                   IsRecognizedKeeperCommand(commandLine);
+        }
+
         if (!string.Equals(progId, LegacyKeeperProgId, StringComparison.OrdinalIgnoreCase))
             return false;
 
         using var legacyProgram = Registry.CurrentUser.OpenSubKey(LegacyKeeperProgIdPath, writable: false);
-        var displayName = legacyProgram?.GetValue(null) as string;
+        var legacyDisplayName = legacyProgram?.GetValue(null) as string;
         using var legacyCommand = Registry.CurrentUser.OpenSubKey(
-            LegacyKeeperProgIdPath + @"\shell\open\command", writable: false);
-        var commandLine = legacyCommand?.GetValue(null) as string;
+            LegacyKeeperProgIdPath + @"\\shell\\open\\command", writable: false);
+        var legacyCommandLine = legacyCommand?.GetValue(null) as string;
 
-        return string.Equals(displayName, "KEEPER encrypted package", StringComparison.OrdinalIgnoreCase) &&
-               !string.IsNullOrWhiteSpace(commandLine) &&
-               commandLine.Contains("Keeper.exe", StringComparison.OrdinalIgnoreCase) &&
-               commandLine.Contains("%1", StringComparison.Ordinal);
+        return string.Equals(
+                   legacyDisplayName, "KEEPER encrypted package", StringComparison.OrdinalIgnoreCase) &&
+               IsRecognizedKeeperCommand(legacyCommandLine);
+    }
+
+    private static bool IsRecognizedKeeperCommand(string? commandLine)
+    {
+        return !string.IsNullOrWhiteSpace(commandLine) &&
+               commandLine.Contains("--open-file", StringComparison.OrdinalIgnoreCase) &&
+               commandLine.Contains("%1", StringComparison.Ordinal) &&
+               (commandLine.Contains("Keeper.exe", StringComparison.OrdinalIgnoreCase) ||
+                commandLine.Contains("Keeper.dll", StringComparison.OrdinalIgnoreCase) ||
+                commandLine.Contains("dotnet.exe", StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool IsKeeperProgId(string? progId)
+    {
+        return string.Equals(progId, KeeperProgId, StringComparison.OrdinalIgnoreCase) ||
+               IsLegacyKeeperProgId(progId);
+    }
+
+    private static string GetProgIdRegistryPath(string progId)
+    {
+        if (string.Equals(progId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
+            return KeeperProgIdPath;
+        if (string.Equals(progId, PreviousKeeperProgId, StringComparison.OrdinalIgnoreCase))
+            return PreviousKeeperProgIdPath;
+        if (string.Equals(progId, LegacyKeeperProgId, StringComparison.OrdinalIgnoreCase))
+            return LegacyKeeperProgIdPath;
+
+        throw new ArgumentException("The ProgID is not owned by KEEPER.", nameof(progId));
+    }
+
+    /// <summary>
+    /// Returns true only when the registered command is the exact current launch command.
+    /// This detects stale executable paths after KEEPER is moved or rebuilt.
+    /// </summary>
+    public static bool IsKeeperOpenCommandCurrent(
+        string? registeredCommandLine,
+        string? expectedCommandLine)
+    {
+        return !string.IsNullOrWhiteSpace(registeredCommandLine) &&
+               !string.IsNullOrWhiteSpace(expectedCommandLine) &&
+               string.Equals(
+                   registeredCommandLine.Trim(),
+                   expectedCommandLine.Trim(),
+                   StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -112,6 +185,22 @@ public static class WindowsFileAssociation
                ?? throw new InvalidOperationException("Could not register the KEEPER open command."))
         {
             command.SetValue(null, openCommand, RegistryValueKind.String);
+        }
+
+        // Windows may keep a previous KEEPER ProgID in its protected UserChoice.
+        // Refresh only that known KEEPER command so the existing selection still opens
+        // the password prompt. Do not edit the UserChoice key or its Windows hash.
+        var existingUserChoiceProgId = GetUserChoiceProgId();
+        var existingExtensionProgId = GetCurrentExtensionProgId();
+        foreach (var legacyProgId in new[] { existingUserChoiceProgId, existingExtensionProgId }
+                     .Where(IsLegacyKeeperProgId)
+                     .Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            using var legacyCommand = Registry.CurrentUser.CreateSubKey(
+                GetProgIdRegistryPath(legacyProgId!) + @"\shell\open\command",
+                writable: true)
+                ?? throw new InvalidOperationException("Could not repair the previous KEEPER open command.");
+            legacyCommand.SetValue(null, openCommand, RegistryValueKind.String);
         }
 
         // Re-check immediately before the final mapping write so a conflicting
@@ -192,24 +281,35 @@ public static class WindowsFileAssociation
         }
     }
 
+    private static string? GetUserChoiceProgId()
+    {
+        using var userChoice = Registry.CurrentUser.OpenSubKey(UserChoicePath, writable: false);
+        return userChoice?.GetValue("ProgId") as string;
+    }
+
+    private static string? GetCurrentExtensionProgId()
+    {
+        using var extension = Registry.CurrentUser.OpenSubKey(KeeperExtensionPath, writable: false);
+        return extension?.GetValue(null) as string;
+    }
+
     private static void EnsureNoConflictingAssociation()
     {
         using (var userChoice = Registry.CurrentUser.OpenSubKey(UserChoicePath, writable: false))
         {
             var selectedProgId = userChoice?.GetValue("ProgId") as string;
             if (!string.IsNullOrWhiteSpace(selectedProgId) &&
-                !string.Equals(selectedProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
+                !IsKeeperProgId(selectedProgId))
             {
                 throw new InvalidOperationException(
-                    "Windows already has another app selected for .KEEPER. KEEPER will not change that selection.");
+                    "Windows currently has another application selected for .KEEPER. KEEPER will not replace that Windows choice. Open Windows Settings > Apps > Default apps, find .KEEPER, and select KEEPER if you want double-click to show the password prompt.");
             }
         }
 
         using var extension = Registry.CurrentUser.OpenSubKey(KeeperExtensionPath, writable: false);
         var currentUserProgId = extension?.GetValue(null) as string;
         if (!string.IsNullOrWhiteSpace(currentUserProgId) &&
-            !string.Equals(currentUserProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase) &&
-            !IsLegacyKeeperProgId(currentUserProgId))
+            !IsKeeperProgId(currentUserProgId))
         {
             throw new InvalidOperationException(
                 "The .KEEPER extension is already registered by another application. KEEPER left it unchanged.");
@@ -220,7 +320,7 @@ public static class WindowsFileAssociation
             using var effectiveExtension = Registry.ClassesRoot.OpenSubKey(".KEEPER", writable: false);
             var machineProgId = effectiveExtension?.GetValue(null) as string;
             if (!string.IsNullOrWhiteSpace(machineProgId) &&
-                !string.Equals(machineProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase))
+                !IsKeeperProgId(machineProgId))
             {
                 throw new InvalidOperationException(
                     "Another application already owns the .KEEPER extension. KEEPER will not replace its association.");
