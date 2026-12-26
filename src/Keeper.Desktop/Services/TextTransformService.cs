@@ -62,8 +62,7 @@ public static class TextTransformService
 
     private static string EncryptText(string plaintext, string password)
     {
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("An encryption password is required.", nameof(password));
+        PasswordTools.ValidateNewPassword(password);
 
         byte[] plaintextBytes = Encoding.UTF8.GetBytes(plaintext);
         byte[] salt = RandomNumberGenerator.GetBytes(SaltSizeBytes);
@@ -105,8 +104,7 @@ public static class TextTransformService
 
     private static string DecryptText(string encodedPackage, string password)
     {
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("The encryption password is required.", nameof(password));
+        PasswordTools.ValidateExistingPassword(password);
 
         byte[] package = Convert.FromBase64String(encodedPackage);
         int headerLength = AesPackageMagic.Length + SaltSizeBytes + NonceSizeBytes + TagSizeBytes;
