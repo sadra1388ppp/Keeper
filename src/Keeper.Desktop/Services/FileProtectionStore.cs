@@ -200,6 +200,9 @@ public sealed class FileProtectionStore
                 database.DefaultApplications[originalExtension] = normalizedApplicationPath;
             }
 
+            byte[]? generatedSalt = null;
+            byte[]? generatedHash = null;
+
             try
             {
                 // This is a same-directory rename, not a content conversion or encryption.
@@ -222,10 +225,10 @@ public sealed class FileProtectionStore
 
                 createdAlias = true;
 
-                var salt = RandomNumberGenerator.GetBytes(SaltSize);
-                var hash = Rfc2898DeriveBytes.Pbkdf2(
+                generatedSalt = RandomNumberGenerator.GetBytes(SaltSize);
+                generatedHash = Rfc2898DeriveBytes.Pbkdf2(
                     password,
-                    salt,
+                    generatedSalt,
                     Iterations,
                     HashAlgorithmName.SHA256,
                     HashSize);
@@ -239,8 +242,8 @@ public sealed class FileProtectionStore
                     OpenFilePath = openPath,
                     OriginalExtension = originalExtension,
                     KeepOriginalExtension = false,
-                    SaltBase64 = Convert.ToBase64String(salt),
-                    PasswordHashBase64 = Convert.ToBase64String(hash),
+                    SaltBase64 = Convert.ToBase64String(generatedSalt),
+                    PasswordHashBase64 = Convert.ToBase64String(generatedHash),
                     Iterations = Iterations,
                     DefaultApplicationPath = normalizedApplicationPath,
                     CreatedAtUtc = DateTime.UtcNow
@@ -299,6 +302,13 @@ public sealed class FileProtectionStore
                 }
 
                 throw;
+            }
+            finally
+            {
+                if (generatedSalt is not null)
+                    CryptographicOperations.ZeroMemory(generatedSalt);
+                if (generatedHash is not null)
+                    CryptographicOperations.ZeroMemory(generatedHash);
             }
         }
     }
