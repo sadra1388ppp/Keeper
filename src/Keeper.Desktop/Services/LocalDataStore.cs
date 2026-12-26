@@ -15,6 +15,7 @@ public sealed class LocalDataStore
     private readonly string _mutexName;
     private readonly object _sync;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
+    private bool _settingsCanBeSaved = true;
 
     public LocalDataStore(string? storageRoot = null)
     {
@@ -32,29 +33,36 @@ public sealed class LocalDataStore
 
     public KeeperSettings LoadSettings()
     {
-        try
+        lock (_sync)
         {
+            using var storeLock = AcquireStoreMutex();
             var path = Path.Combine(_root, "settings.json");
-            if (File.Exists(path))
+            if (!File.Exists(path))
+                return new KeeperSettings();
+
+            try
             {
                 return JsonSerializer.Deserialize<KeeperSettings>(File.ReadAllText(path))
-                       ?? new KeeperSettings();
+                       ?? throw new JsonException("The settings document contained no settings object.");
+            }
+            catch (JsonException exception)
+            {
+                PreserveCorruptedSettings(exception);
+                return new KeeperSettings();
+            }
+            catch (IOException exception)
+            {
+                _settingsCanBeSaved = false;
+                KeeperDiagnostics.LogException(exception, "LoadSettings");
+                return new KeeperSettings();
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                _settingsCanBeSaved = false;
+                KeeperDiagnostics.LogException(exception, "LoadSettings");
+                return new KeeperSettings();
             }
         }
-        catch (JsonException exception)
-        {
-            KeeperDiagnostics.LogException(exception, "LoadSettings");
-        }
-        catch (IOException exception)
-        {
-            KeeperDiagnostics.LogException(exception, "LoadSettings");
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            KeeperDiagnostics.LogException(exception, "LoadSettings");
-        }
-
-        return new KeeperSettings();
     }
 
     public void SaveSettings(KeeperSettings settings)
@@ -62,6 +70,12 @@ public sealed class LocalDataStore
         lock (_sync)
         {
             using var storeLock = AcquireStoreMutex();
+            if (!_settingsCanBeSaved)
+            {
+                throw new IOException(
+                    "KEEPER did not overwrite settings because the existing settings file could not be read safely.");
+            }
+
             WriteJsonAtomically(
                 Path.Combine(_root, "settings.json"),
                 JsonSerializer.Serialize(settings, _jsonOptions));
@@ -160,6 +174,37 @@ public sealed class LocalDataStore
             WriteJsonAtomically(
                 Path.Combine(_root, "activity.json"),
                 JsonSerializer.Serialize(history.Take(250).ToList(), _jsonOptions));
+        }
+    }
+
+    private void PreserveCorruptedSettings(JsonException exception)
+    {
+        var path = Path.Combine(_root, "settings.json");
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            var backupPath = path + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff");
+            if (File.Exists(backupPath))
+                backupPath += "-" + Guid.NewGuid().ToString("N");
+
+            File.Move(path, backupPath);
+            KeeperDiagnostics.LogException(exception, "PreserveCorruptedSettings");
+        }
+        catch (IOException backupException)
+        {
+            KeeperDiagnostics.LogException(backupException, "PreserveCorruptedSettings");
+            throw new InvalidDataException(
+                "KEEPER's settings file is damaged and could not be backed up. The original file was left untouched.",
+                exception);
+        }
+        catch (UnauthorizedAccessException backupException)
+        {
+            KeeperDiagnostics.LogException(backupException, "PreserveCorruptedSettings");
+            throw new InvalidDataException(
+                "KEEPER's settings file is damaged and could not be backed up. The original file was left untouched.",
+                exception);
         }
     }
 
