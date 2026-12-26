@@ -101,6 +101,7 @@ public sealed class FileProtectionStore
         var normalizedPath = NormalizePath(filePath);
         lock (_sync)
         {
+            using var databaseLock = AcquireDatabaseMutex();
             return Load().Records.FirstOrDefault(item =>
                 PathEquals(item.FilePath, normalizedPath) ||
                 PathEquals(item.OriginalFilePath, normalizedPath) ||
@@ -249,16 +250,53 @@ public sealed class FileProtectionStore
                 Save(database);
                 return record;
             }
-            catch
+            catch (Exception operationException)
             {
+                var rollbackFailures = new List<Exception>();
+
                 if (createdAlias && File.Exists(openPath))
-                    File.Delete(openPath);
+                {
+                    try
+                    {
+                        File.Delete(openPath);
+                    }
+                    catch (Exception exception)
+                    {
+                        rollbackFailures.Add(exception);
+                    }
+                }
 
                 if (aliasDirectory is not null && Directory.Exists(aliasDirectory))
-                    Directory.Delete(aliasDirectory, recursive: true);
+                {
+                    try
+                    {
+                        Directory.Delete(aliasDirectory, recursive: true);
+                    }
+                    catch (Exception exception)
+                    {
+                        rollbackFailures.Add(exception);
+                    }
+                }
 
                 if (movedOriginal && File.Exists(actualPath) && !File.Exists(originalPath))
-                    File.Move(actualPath, originalPath);
+                {
+                    try
+                    {
+                        File.Move(actualPath, originalPath);
+                    }
+                    catch (Exception exception)
+                    {
+                        rollbackFailures.Add(exception);
+                    }
+                }
+
+                if (rollbackFailures.Count > 0)
+                {
+                    rollbackFailures.Insert(0, operationException);
+                    throw new AggregateException(
+                        "KEEPER could not complete file protection and one or more rollback steps failed. Do not delete either file.",
+                        rollbackFailures);
+                }
 
                 throw;
             }
