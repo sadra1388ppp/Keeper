@@ -133,14 +133,14 @@ public sealed class FileEncryptionServiceTests
             string outputFolder = Path.Combine(root, "out");
             Directory.CreateDirectory(outputFolder);
             await File.WriteAllTextAsync(source, "authenticated content");
-            await _service.EncryptAsync(source, encrypted, "password");
+            await _service.EncryptAsync(source, encrypted, "secure-test-password");
 
             byte[] package = await File.ReadAllBytesAsync(encrypted);
             package[^1] ^= 0x80;
             await File.WriteAllBytesAsync(encrypted, package);
 
             await Assert.ThrowsAnyAsync<CryptographicException>(() =>
-                _service.DecryptAsync(encrypted, outputFolder, "password"));
+                _service.DecryptAsync(encrypted, outputFolder, "secure-test-password"));
 
             Assert.False(File.Exists(Path.Combine(outputFolder, "data.txt")));
             Assert.Empty(Directory.GetFiles(outputFolder));
@@ -162,13 +162,13 @@ public sealed class FileEncryptionServiceTests
             string outputFolder = Path.Combine(root, "out");
             Directory.CreateDirectory(outputFolder);
             await File.WriteAllBytesAsync(source, RandomNumberGenerator.GetBytes(4096));
-            await _service.EncryptAsync(source, encrypted, "password");
+            await _service.EncryptAsync(source, encrypted, "secure-test-password");
 
             byte[] package = await File.ReadAllBytesAsync(encrypted);
             await File.WriteAllBytesAsync(encrypted, package[..^5]);
 
             await Assert.ThrowsAsync<InvalidDataException>(() =>
-                _service.DecryptAsync(encrypted, outputFolder, "password"));
+                _service.DecryptAsync(encrypted, outputFolder, "secure-test-password"));
 
             Assert.False(File.Exists(Path.Combine(outputFolder, "data.bin")));
             Assert.Empty(Directory.GetFiles(outputFolder));
@@ -191,7 +191,7 @@ public sealed class FileEncryptionServiceTests
             await File.WriteAllTextAsync(encrypted, "keep this file");
 
             await Assert.ThrowsAsync<IOException>(() =>
-                _service.EncryptAsync(source, encrypted, "password"));
+                _service.EncryptAsync(source, encrypted, "secure-test-password"));
 
             Assert.Equal("source", await File.ReadAllTextAsync(source));
             Assert.Equal("keep this file", await File.ReadAllTextAsync(encrypted));
@@ -213,12 +213,12 @@ public sealed class FileEncryptionServiceTests
             string outputFolder = Path.Combine(root, "out");
             Directory.CreateDirectory(outputFolder);
             await File.WriteAllTextAsync(source, "secret");
-            await _service.EncryptAsync(source, encrypted, "password");
+            await _service.EncryptAsync(source, encrypted, "secure-test-password");
             string conflict = Path.Combine(outputFolder, "source.txt");
             await File.WriteAllTextAsync(conflict, "keep this file");
 
             await Assert.ThrowsAsync<IOException>(() =>
-                _service.DecryptAsync(encrypted, outputFolder, "password"));
+                _service.DecryptAsync(encrypted, outputFolder, "secure-test-password"));
 
             Assert.Equal("keep this file", await File.ReadAllTextAsync(conflict));
             Assert.Single(Directory.GetFiles(outputFolder));
@@ -242,7 +242,7 @@ public sealed class FileEncryptionServiceTests
             cancellation.Cancel();
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-                _service.EncryptAsync(source, encrypted, "password", cancellationToken: cancellation.Token));
+                _service.EncryptAsync(source, encrypted, "secure-test-password", cancellationToken: cancellation.Token));
 
             Assert.True(File.Exists(source));
             Assert.False(File.Exists(encrypted));
@@ -269,7 +269,7 @@ public sealed class FileEncryptionServiceTests
             var progress = new CancelAfterFirstDataProgress(cancellation);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 _service.EncryptAsync(
-                    source, encrypted, "password", progress, cancellation.Token));
+                    source, encrypted, "secure-test-password", progress, cancellation.Token));
 
             Assert.True(File.Exists(source));
             Assert.False(File.Exists(encrypted));
@@ -293,13 +293,13 @@ public sealed class FileEncryptionServiceTests
             Directory.CreateDirectory(outputFolder);
             await File.WriteAllBytesAsync(
                 source, RandomNumberGenerator.GetBytes(FileEncryptionService.ChunkSizeBytes * 2));
-            await _service.EncryptAsync(source, encrypted, "password");
+            await _service.EncryptAsync(source, encrypted, "secure-test-password");
 
             using var cancellation = new CancellationTokenSource();
             var progress = new CancelAfterFirstDataProgress(cancellation);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 _service.DecryptAsync(
-                    encrypted, outputFolder, "password", progress, cancellation.Token));
+                    encrypted, outputFolder, "secure-test-password", progress, cancellation.Token));
 
             Assert.True(File.Exists(encrypted));
             Assert.Empty(Directory.GetFiles(outputFolder));
