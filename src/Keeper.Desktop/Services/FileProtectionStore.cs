@@ -484,6 +484,18 @@ public sealed class FileProtectionStore
                 throw new InvalidDataException(
                     "KEEPER's protected-file database contains an incomplete record. The original database was preserved.");
             }
+
+            if (!Path.IsPathFullyQualified(record.FilePath) ||
+                (!string.IsNullOrWhiteSpace(record.OriginalFilePath) &&
+                 !Path.IsPathFullyQualified(record.OriginalFilePath)) ||
+                (!string.IsNullOrWhiteSpace(record.OpenFilePath) &&
+                 !Path.IsPathFullyQualified(record.OpenFilePath)) ||
+                (!string.IsNullOrWhiteSpace(record.DefaultApplicationPath) &&
+                 !Path.IsPathFullyQualified(record.DefaultApplicationPath)))
+            {
+                throw new InvalidDataException(
+                    "KEEPER's protected-file database contains a relative file or application path. The original database was preserved.");
+            }
         }
 
         if (database.DefaultApplications.Any(entry =>
