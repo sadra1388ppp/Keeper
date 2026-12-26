@@ -93,24 +93,8 @@ public static class WindowsFileAssociation
         var openCommand = GetOpenCommand();
         var executablePath = GetCurrentExecutablePath();
 
-        using (var extension = Registry.CurrentUser.CreateSubKey(KeeperExtensionPath, writable: true)
-                              ?? throw new InvalidOperationException("Could not register the .KEEPER file extension."))
-        {
-            var existingProgId = extension.GetValue(null) as string;
-            if (!string.IsNullOrWhiteSpace(existingProgId) &&
-                !string.Equals(existingProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase) &&
-                !IsLegacyKeeperProgId(existingProgId))
-            {
-                throw new InvalidOperationException(
-                    "The .KEEPER extension is already associated with another application. KEEPER did not overwrite it.");
-            }
-
-            // The caller reaches this method only after explicit user approval. If
-            // the exact legacy KEEPER ProgID was present, this updates only the
-            // .KEEPER mapping; the old ProgID and its command are left in place.
-            extension.SetValue(null, KeeperProgId, RegistryValueKind.String);
-        }
-
+        // Prepare the command and ProgID first. Do not activate the extension
+        // mapping until all of its target keys have been written successfully.
         using (var progId = Registry.CurrentUser.CreateSubKey(KeeperProgIdPath, writable: true)
                             ?? throw new InvalidOperationException("Could not create the KEEPER file type registration."))
         {
@@ -128,6 +112,28 @@ public static class WindowsFileAssociation
                ?? throw new InvalidOperationException("Could not register the KEEPER open command."))
         {
             command.SetValue(null, openCommand, RegistryValueKind.String);
+        }
+
+        // Re-check immediately before the final mapping write so a conflicting
+        // association created during setup is never overwritten.
+        EnsureNoConflictingAssociation();
+
+        using (var extension = Registry.CurrentUser.CreateSubKey(KeeperExtensionPath, writable: true)
+                              ?? throw new InvalidOperationException("Could not register the .KEEPER file extension."))
+        {
+            var existingProgId = extension.GetValue(null) as string;
+            if (!string.IsNullOrWhiteSpace(existingProgId) &&
+                !string.Equals(existingProgId, KeeperProgId, StringComparison.OrdinalIgnoreCase) &&
+                !IsLegacyKeeperProgId(existingProgId))
+            {
+                throw new InvalidOperationException(
+                    "The .KEEPER extension is already associated with another application. KEEPER did not overwrite it.");
+            }
+
+            // The caller reaches this method only after explicit user approval.
+            // If the exact legacy KEEPER ProgID was present, only the .KEEPER
+            // mapping is updated; old registration data is retained.
+            extension.SetValue(null, KeeperProgId, RegistryValueKind.String);
         }
 
         SHChangeNotify(AssociationChanged, 0, IntPtr.Zero, IntPtr.Zero);
