@@ -78,9 +78,12 @@ public partial class AesPasswordDialog : Window
             return;
         }
 
-        if (PasswordInput.Password.Length > PasswordTools.MaximumPasswordLength)
+        int maximumPasswordLength = _confirmPassword
+            ? PasswordTools.MaximumPasswordLength
+            : PasswordTools.MaximumExistingPasswordLength;
+        if (PasswordInput.Password.Length > maximumPasswordLength)
         {
-            ShowError($"Passwords cannot exceed {PasswordTools.MaximumPasswordLength} characters.");
+            ShowError($"Passwords cannot exceed {maximumPasswordLength} characters.");
             PasswordInput.Focus();
             return;
         }
