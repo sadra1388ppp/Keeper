@@ -259,7 +259,7 @@ public sealed class FileEncryptionService
                 throw new IOException(
                     $"A file named '{metadata.OriginalFileName}' already exists in the selected folder. Choose another folder.");
 
-            temporaryPath = CreateTemporaryPath(outputPath);
+            temporaryPath = CreateHiddenTemporaryFile(outputPath);
             long processed = 0;
             ulong chunkCount = 0;
             uint expectedRecordIndex = 1;
@@ -269,7 +269,7 @@ public sealed class FileEncryptionService
             progress?.Report(new FileEncryptionProgress(0, metadata.OriginalLength));
 
             await using (var output = new FileStream(
-                temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                temporaryPath, FileMode.Open, FileAccess.Write, FileShare.None,
                 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
             {
                 while (!completed)
@@ -352,6 +352,7 @@ public sealed class FileEncryptionService
             }
 
             cancellationToken.ThrowIfCancellationRequested();
+            File.SetAttributes(temporaryPath, FileAttributes.Normal);
             File.Move(temporaryPath, outputPath, overwrite: false);
             temporaryPath = null;
             progress?.Report(new FileEncryptionProgress(metadata.OriginalLength, metadata.OriginalLength));
@@ -521,6 +522,33 @@ public sealed class FileEncryptionService
             if (read == 0)
                 throw new InvalidDataException("The encrypted file ended unexpectedly.");
             total += read;
+        }
+    }
+
+    private static string CreateHiddenTemporaryFile(string destinationPath)
+    {
+        string temporaryPath = CreateTemporaryPath(destinationPath);
+
+        try
+        {
+            using (new FileStream(
+                       temporaryPath,
+                       FileMode.CreateNew,
+                       FileAccess.Write,
+                       FileShare.None,
+                       4096,
+                       FileOptions.WriteThrough))
+            {
+                // Mark the empty temporary file hidden before any plaintext is written.
+                File.SetAttributes(temporaryPath, FileAttributes.Hidden);
+            }
+
+            return temporaryPath;
+        }
+        catch
+        {
+            DeleteTemporaryFile(temporaryPath);
+            throw;
         }
     }
 
