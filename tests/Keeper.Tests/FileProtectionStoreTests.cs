@@ -251,6 +251,41 @@ public sealed class FileProtectionStoreTests : IDisposable
     }
 
     [Fact]
+    public void PolicyDatabase_RejectsRelativePathsWithoutChangingTheOriginalFile()
+    {
+        var policyPath = Path.Combine(_root, "relative-path-policy");
+        Directory.CreateDirectory(policyPath);
+        var databasePath = Path.Combine(policyPath, "protected-files.json");
+        var record = new Keeper.Desktop.Models.ProtectedFileRecord
+        {
+            FilePath = @"..\\outside.KEEPER",
+            FileName = "outside.KEEPER",
+            Extension = ".KEEPER",
+            OriginalFilePath = @"..\\outside.docx",
+            OpenFilePath = string.Empty,
+            OriginalExtension = ".docx",
+            DefaultApplicationPath = _fakeApplicationPath
+        };
+        File.WriteAllText(databasePath, System.Text.Json.JsonSerializer.Serialize(new
+        {
+            Records = new[] { record },
+            DefaultApplications = new Dictionary<string, string>()
+        }));
+
+        var sourcePath = Path.Combine(_root, "relative-path-source.docx");
+        File.WriteAllText(sourcePath, "must remain unchanged");
+        var store = new FileProtectionStore(policyPath);
+        string originalDatabase = File.ReadAllText(databasePath);
+
+        Assert.Throws<InvalidDataException>(() =>
+            store.Protect(sourcePath, "Relative path password!23", _fakeApplicationPath));
+
+        Assert.Equal("must remain unchanged", File.ReadAllText(sourcePath));
+        Assert.False(File.Exists(Path.ChangeExtension(sourcePath, ".KEEPER")));
+        Assert.Equal(originalDatabase, File.ReadAllText(databasePath));
+    }
+
+    [Fact]
     public void CorruptedPolicyDatabase_IsPreservedAndDoesNotAllowNewRecordsToOverwriteIt()
     {
         var policyPath = Path.Combine(_root, "corrupted-policy");
