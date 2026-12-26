@@ -9,10 +9,17 @@ public static class PasswordTools
     private const string Digits = "23456789";
     private const string Symbols = "!@#$%^&*()-_=+[]{}?";
 
+    public const int MinimumNewPasswordLength = 12;
+    public const int MaximumPasswordLength = 1024;
+
     public static string Generate(int length = 20)
     {
-        if (length < 12)
-            throw new ArgumentOutOfRangeException(nameof(length), "Generated passwords must be at least 12 characters.");
+        if (length < MinimumNewPasswordLength || length > MaximumPasswordLength)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(length),
+                $"Generated passwords must be between {MinimumNewPasswordLength} and {MaximumPasswordLength} characters.");
+        }
 
         var groups = new[] { Upper, Lower, Digits, Symbols };
         var all = string.Concat(groups);
@@ -33,22 +40,57 @@ public static class PasswordTools
         return new string(chars);
     }
 
+    public static void ValidateNewPassword(string password, string parameterName = "password")
+    {
+        ValidatePasswordLength(password, parameterName);
+
+        if (password.Length < MinimumNewPasswordLength)
+        {
+            throw new ArgumentException(
+                $"Use at least {MinimumNewPasswordLength} characters for a new password.",
+                parameterName);
+        }
+    }
+
+    /// <summary>
+    /// Accepts existing passwords of any non-empty length for backward-compatible
+    /// decryption/unlocking, while bounding input to avoid excessive KDF work.
+    /// </summary>
+    public static void ValidateExistingPassword(string password, string parameterName = "password")
+    {
+        ValidatePasswordLength(password, parameterName);
+    }
+
+    private static void ValidatePasswordLength(string password, string parameterName)
+    {
+        if (string.IsNullOrWhiteSpace(password))
+            throw new ArgumentException("A password is required.", parameterName);
+
+        if (password.Length > MaximumPasswordLength)
+        {
+            throw new ArgumentException(
+                $"Passwords cannot exceed {MaximumPasswordLength} characters.",
+                parameterName);
+        }
+    }
+
     public static string Describe(string password)
     {
         if (string.IsNullOrEmpty(password))
             return "Password strength: not set";
 
+        if (password.Length < MinimumNewPasswordLength)
+            return "Password strength: weak — use at least 12 characters";
+
         var score = 0;
-        if (password.Length >= 8) score++;
-        if (password.Length >= 12) score++;
+        if (password.Length >= 12) score += 2;
         if (password.Any(char.IsLower) && password.Any(char.IsUpper)) score++;
         if (password.Any(char.IsDigit)) score++;
         if (password.Any(ch => !char.IsLetterOrDigit(ch))) score++;
 
         return score switch
         {
-            <= 1 => "Password strength: weak",
-            2 => "Password strength: fair",
+            <= 2 => "Password strength: fair",
             3 => "Password strength: good",
             _ => "Password strength: strong"
         };
