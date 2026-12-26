@@ -11,6 +11,7 @@ public static class PasswordTools
 
     public const int MinimumNewPasswordLength = 12;
     public const int MaximumPasswordLength = 1024;
+    public const int MaximumExistingPasswordLength = 65_536;
 
     public static string Generate(int length = 20)
     {
@@ -42,7 +43,7 @@ public static class PasswordTools
 
     public static void ValidateNewPassword(string password, string parameterName = "password")
     {
-        ValidatePasswordLength(password, parameterName);
+        ValidatePasswordLength(password, MaximumPasswordLength, parameterName);
 
         if (password.Length < MinimumNewPasswordLength)
         {
@@ -58,18 +59,21 @@ public static class PasswordTools
     /// </summary>
     public static void ValidateExistingPassword(string password, string parameterName = "password")
     {
-        ValidatePasswordLength(password, parameterName);
+        ValidatePasswordLength(password, MaximumExistingPasswordLength, parameterName);
     }
 
-    private static void ValidatePasswordLength(string password, string parameterName)
+    private static void ValidatePasswordLength(
+        string password,
+        int maximumLength,
+        string parameterName)
     {
         if (string.IsNullOrWhiteSpace(password))
             throw new ArgumentException("A password is required.", parameterName);
 
-        if (password.Length > MaximumPasswordLength)
+        if (password.Length > maximumLength)
         {
             throw new ArgumentException(
-                $"Passwords cannot exceed {MaximumPasswordLength} characters.",
+                $"Passwords cannot exceed {maximumLength} characters.",
                 parameterName);
         }
     }
