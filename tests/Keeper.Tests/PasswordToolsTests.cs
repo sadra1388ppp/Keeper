@@ -28,11 +28,14 @@ public sealed class PasswordToolsTests
     }
 
     [Fact]
-    public void ValidateExistingPassword_AllowsShortLegacyPasswordsButBoundsInputLength()
+    public void ValidateExistingPassword_AllowsLegacyLengthsButBoundsInputLength()
     {
         PasswordTools.ValidateExistingPassword("1234");
+        PasswordTools.ValidateExistingPassword(new string('x', PasswordTools.MaximumPasswordLength + 1));
         Assert.Throws<ArgumentException>(() =>
-            PasswordTools.ValidateExistingPassword(new string('x', PasswordTools.MaximumPasswordLength + 1)));
+            PasswordTools.ValidateExistingPassword(new string('x', PasswordTools.MaximumExistingPasswordLength + 1)));
+        Assert.Throws<ArgumentException>(() =>
+            PasswordTools.ValidateNewPassword(new string('x', PasswordTools.MaximumPasswordLength + 1)));
     }
 
     [Fact]
