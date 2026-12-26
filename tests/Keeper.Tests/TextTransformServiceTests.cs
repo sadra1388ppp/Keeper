@@ -101,6 +101,25 @@ public sealed class TextTransformServiceTests
         Assert.Throws<FormatException>(() => TextTransformService.Decode("0102", "Binary"));
     }
 
+    [Theory]
+    [InlineData("JBSWY3DP", "Hello")]
+    [InlineData("JBSWY3DP======", "Hello")]
+    [InlineData("JBSW-Y3DP", "Hello")]
+    public void Base32_accepts_valid_padded_unpadded_and_grouped_input(string encoded, string expected)
+    {
+        Assert.Equal(expected, TextTransformService.Decode(encoded, "Base32").Output);
+    }
+
+    [Theory]
+    [InlineData("AB======")]
+    [InlineData("JBS= WY3D")]
+    [InlineData("JBSWY3D")]
+    [InlineData("JBSWY3DP===")]
+    public void Base32_rejects_invalid_padding_length_or_unused_bits(string encoded)
+    {
+        Assert.Throws<FormatException>(() => TextTransformService.Decode(encoded, "Base32"));
+    }
+
     [Fact]
     public void Base58_rejects_ambiguous_invalid_characters()
     {
