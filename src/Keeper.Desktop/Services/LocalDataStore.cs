@@ -41,9 +41,17 @@ public sealed class LocalDataStore
                        ?? new KeeperSettings();
             }
         }
-        catch (JsonException)
+        catch (JsonException exception)
         {
-            // Invalid or outdated preferences safely fall back to defaults.
+            KeeperDiagnostics.LogException(exception, "LoadSettings");
+        }
+        catch (IOException exception)
+        {
+            KeeperDiagnostics.LogException(exception, "LoadSettings");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            KeeperDiagnostics.LogException(exception, "LoadSettings");
         }
 
         return new KeeperSettings();
@@ -71,7 +79,24 @@ public sealed class LocalDataStore
                 if (!File.Exists(path))
                     return [];
 
-                return JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path)) ?? [];
+                var fileInfo = new FileInfo(path);
+                if (fileInfo.Length > 2 * 1024 * 1024)
+                    throw new JsonException("The activity history is larger than KEEPER's supported limit.");
+
+                var history = JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path));
+                if (history is null)
+                    return [];
+
+                if (history.Count > 250 ||
+                    history.Any(entry => entry is null ||
+                                         entry.Operation is null ||
+                                         entry.FileName is null ||
+                                         entry.Status is null))
+                {
+                    throw new JsonException("The activity history contains invalid or excessive records.");
+                }
+
+                return history;
             }
             catch (JsonException exception)
             {
