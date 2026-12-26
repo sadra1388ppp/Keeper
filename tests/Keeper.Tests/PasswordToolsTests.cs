@@ -43,7 +43,7 @@ public sealed class PasswordToolsTests
 
     [Theory]
     [InlineData("", "Password strength: not set")]
-    [InlineData("abc", "Password strength: weak")]
+    [InlineData("abc", "Password strength: weak — use at least 12 characters")]
     [InlineData("Abcdefgh", "Password strength: weak — use at least 12 characters")]
     [InlineData("Abcdef12", "Password strength: weak — use at least 12 characters")]
     [InlineData("Abcdefgh1!yz", "Password strength: strong")]
