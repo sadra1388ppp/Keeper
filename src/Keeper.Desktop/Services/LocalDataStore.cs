@@ -60,18 +60,22 @@ public sealed class LocalDataStore
 
     public List<ActivityEntry> LoadHistory()
     {
-        try
+        lock (_sync)
         {
-            var path = Path.Combine(_root, "activity.json");
-            if (!File.Exists(path))
-                return [];
+            using var storeLock = AcquireStoreMutex();
+            try
+            {
+                var path = Path.Combine(_root, "activity.json");
+                if (!File.Exists(path))
+                    return [];
 
-            return JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path)) ?? [];
-        }
-        catch (JsonException exception)
-        {
-            PreserveCorruptedHistory(exception);
-            return [];
+                return JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path)) ?? [];
+            }
+            catch (JsonException exception)
+            {
+                PreserveCorruptedHistory(exception);
+                return [];
+            }
         }
     }
 
