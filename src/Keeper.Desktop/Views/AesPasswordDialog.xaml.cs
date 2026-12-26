@@ -78,6 +78,21 @@ public partial class AesPasswordDialog : Window
             return;
         }
 
+        if (PasswordInput.Password.Length > PasswordTools.MaximumPasswordLength)
+        {
+            ShowError($"Passwords cannot exceed {PasswordTools.MaximumPasswordLength} characters.");
+            PasswordInput.Focus();
+            return;
+        }
+
+        if (_confirmPassword &&
+            PasswordInput.Password.Length < PasswordTools.MinimumNewPasswordLength)
+        {
+            ShowError($"Use at least {PasswordTools.MinimumNewPasswordLength} characters for a new encryption password.");
+            PasswordInput.Focus();
+            return;
+        }
+
         if (_confirmPassword &&
             !string.Equals(PasswordInput.Password, ConfirmPasswordInput.Password, StringComparison.Ordinal))
         {
