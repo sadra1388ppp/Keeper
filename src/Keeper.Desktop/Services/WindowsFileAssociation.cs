@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Text;
 using Microsoft.Win32;
 
@@ -100,7 +101,7 @@ public static class WindowsFileAssociation
         using var legacyProgram = Registry.CurrentUser.OpenSubKey(LegacyKeeperProgIdPath, writable: false);
         var legacyDisplayName = legacyProgram?.GetValue(null) as string;
         using var legacyCommand = Registry.CurrentUser.OpenSubKey(
-            LegacyKeeperProgIdPath + @"\\shell\\open\\command", writable: false);
+            LegacyKeeperProgIdPath + @"\shell\open\command", writable: false);
         var legacyCommandLine = legacyCommand?.GetValue(null) as string;
 
         return string.Equals(
