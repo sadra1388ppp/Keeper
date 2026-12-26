@@ -58,7 +58,7 @@ public static class WindowsFileAssociation
         catch (Exception exception) when (
             exception is IOException
                 or UnauthorizedAccessException
-                or SecurityException
+                or System.Security.SecurityException
                 or InvalidOperationException
                 or ArgumentException)
         {
@@ -83,7 +83,7 @@ public static class WindowsFileAssociation
         catch (Exception exception) when (
             exception is IOException
                 or UnauthorizedAccessException
-                or SecurityException
+                or System.Security.SecurityException
                 or ArgumentException)
         {
             return false;
