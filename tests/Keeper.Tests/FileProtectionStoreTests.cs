@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using Keeper.Desktop.Models;
 using Keeper.Desktop.Services;
 using Xunit;
 
@@ -14,6 +16,50 @@ public sealed class FileProtectionStoreTests : IDisposable
         Directory.CreateDirectory(_root);
         _fakeApplicationPath = Path.Combine(_root, "DefaultApp.exe");
         File.WriteAllText(_fakeApplicationPath, "test executable placeholder");
+    }
+
+    [Fact]
+    public void Protect_RejectsShortNewPasswordsWithoutRenamingTheSource()
+    {
+        var filePath = Path.Combine(_root, "short-password.docx");
+        File.WriteAllText(filePath, "original content");
+
+        var store = new FileProtectionStore(Path.Combine(_root, "short-password-policy"));
+
+        Assert.Throws<ArgumentException>(() =>
+            store.Protect(filePath, "1234", _fakeApplicationPath));
+
+        Assert.True(File.Exists(filePath));
+        Assert.Equal("original content", File.ReadAllText(filePath));
+        Assert.False(File.Exists(Path.ChangeExtension(filePath, ".KEEPER")));
+    }
+
+    [Fact]
+    public void Verify_ContinuesToAcceptLegacyShortPasswords()
+    {
+        const string legacyPassword = "1234";
+        byte[] salt = RandomNumberGenerator.GetBytes(16);
+        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
+            legacyPassword, salt, 600_000, HashAlgorithmName.SHA256, 32);
+
+        var record = new ProtectedFileRecord
+        {
+            SaltBase64 = Convert.ToBase64String(salt),
+            PasswordHashBase64 = Convert.ToBase64String(hash),
+            Iterations = 600_000
+        };
+
+        try
+        {
+            var store = new FileProtectionStore(Path.Combine(_root, "legacy-password-policy"));
+            Assert.True(store.Verify(record, legacyPassword));
+            Assert.False(store.Verify(record, "wrong-password"));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(salt);
+            CryptographicOperations.ZeroMemory(hash);
+        }
     }
 
     [Fact]
