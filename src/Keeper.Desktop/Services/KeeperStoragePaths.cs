@@ -195,15 +195,15 @@ public static class KeeperStoragePaths
                 files.Add(filePath);
         }
 
-        foreach (var directoryName in new[] { "Protection", "Logs" })
-        {
-            var directoryPath = Path.Combine(sourceRoot, directoryName);
-            if (Directory.Exists(directoryPath))
-            {
-                files.AddRange(Directory.EnumerateFiles(
-                    directoryPath, "*", SearchOption.AllDirectories));
-            }
-        }
+        var protectedFilesDatabase = Path.Combine(
+            sourceRoot, "Protection", "protected-files.json");
+        if (File.Exists(protectedFilesDatabase))
+            files.Add(protectedFilesDatabase);
+
+        var diagnosticLog = Path.Combine(
+            sourceRoot, "Logs", "application-errors.log");
+        if (File.Exists(diagnosticLog))
+            files.Add(diagnosticLog);
 
         return files.OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToList();
     }
