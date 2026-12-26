@@ -114,16 +114,24 @@ public partial class AccessPromptWindow : Window
 
     private void SaveAccessEvent(string operation, string status)
     {
-        var localStore = new LocalDataStore();
-        var history = localStore.LoadHistory();
-        history.Insert(0, new ActivityEntry
+        try
         {
-            Timestamp = DateTime.Now,
-            Operation = operation,
-            FileName = Path.GetFileName(_filePath),
-            Status = status
-        });
-        localStore.SaveHistory(history);
+            var localStore = new LocalDataStore();
+            var history = localStore.LoadHistory();
+            history.Insert(0, new ActivityEntry
+            {
+                Timestamp = DateTime.Now,
+                Operation = operation,
+                FileName = Path.GetFileName(_filePath),
+                Status = status
+            });
+            localStore.SaveHistory(history);
+        }
+        catch (Exception exception)
+        {
+            // Access decisions must not be changed by an optional history write.
+            KeeperDiagnostics.LogException(exception, "SaveAccessEvent");
+        }
     }
 
     private void TogglePassword_Click(object sender, RoutedEventArgs e)
