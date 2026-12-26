@@ -61,8 +61,8 @@ public sealed class TextTransformServiceTests
     public void Aes256Gcm_uses_random_salt_and_nonce()
     {
         const string original = "same input";
-        string first = TextTransformService.Encode(original, "AES-256-GCM", "password");
-        string second = TextTransformService.Encode(original, "AES-256-GCM", "password");
+        string first = TextTransformService.Encode(original, "AES-256-GCM", "secure-test-password");
+        string second = TextTransformService.Encode(original, "AES-256-GCM", "secure-test-password");
 
         Assert.NotEqual(first, second);
     }
@@ -79,13 +79,31 @@ public sealed class TextTransformServiceTests
     [Fact]
     public void Aes256Gcm_detects_tampering()
     {
-        string encrypted = TextTransformService.Encode("secret text", "AES-256-GCM", "password");
+        string encrypted = TextTransformService.Encode("secret text", "AES-256-GCM", "secure-test-password");
         byte[] package = Convert.FromBase64String(encrypted);
         package[^1] ^= 0x01;
         string tampered = Convert.ToBase64String(package);
 
         Assert.ThrowsAny<CryptographicException>(
-            () => TextTransformService.Decode(tampered, "AES-256-GCM", "password"));
+            () => TextTransformService.Decode(tampered, "AES-256-GCM", "secure-test-password"));
+    }
+
+    [Fact]
+    public void Aes256Gcm_rejects_short_new_passwords()
+    {
+        Assert.Throws<ArgumentException>(() =>
+            TextTransformService.Encode("new text", "AES-256-GCM", "1234"));
+    }
+
+    [Fact]
+    public void Aes256Gcm_keeps_legacy_short_password_decryption_compatible()
+    {
+        const string legacyCiphertext =
+            "S1RYMTjXr63okFS8I8ONmh03Dj9n97O7iyS3IpdlqrKjmGTCgyUzhld4nnCSqoV00JIAzmwBGE4=";
+
+        Assert.Equal(
+            "I Love U",
+            TextTransformService.Decode(legacyCiphertext, "AES-256-GCM", "1234").Output);
     }
 
     [Fact]
