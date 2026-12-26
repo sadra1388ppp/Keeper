@@ -75,6 +75,30 @@ public sealed class FileEncryptionServiceTests
     }
 
     [Fact]
+    public async Task Encrypt_rejects_short_new_passwords_without_touching_the_source()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "unchanged.txt");
+            string encrypted = Path.Combine(root, "unchanged.txt.keeperenc");
+            await File.WriteAllTextAsync(source, "source content");
+
+            await Assert.ThrowsAsync<ArgumentException>(() =>
+                _service.EncryptAsync(source, encrypted, "1234"));
+
+            Assert.True(File.Exists(source));
+            Assert.Equal("source content", await File.ReadAllTextAsync(source));
+            Assert.False(File.Exists(encrypted));
+            Assert.Empty(Directory.GetFiles(root, ".keeper-*.tmp"));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Empty_file_round_trips()
     {
         string root = CreateTemporaryDirectory();
