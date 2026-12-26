@@ -18,10 +18,16 @@ public partial class App : Application
         try
         {
             KeeperStoragePaths.MigrateDesktopData();
-            KeeperStoragePaths.RenameLegacyDesktopFolder();
-            new FileProtectionStore().UpdateLegacyAliasPaths(
-                KeeperStoragePaths.LegacyDesktopAliasesRoot,
-                KeeperStoragePaths.RenamedDesktopAliasesRoot);
+
+            // A Desktop\Keeper folder may be the user's local Git clone.
+            // Update protected-file paths only when KEEPER's actual hard-link
+            // alias directory was safely moved to Keeper Data.
+            if (KeeperStoragePaths.RenameLegacyDesktopFolder())
+            {
+                new FileProtectionStore().UpdateLegacyAliasPaths(
+                    KeeperStoragePaths.LegacyDesktopAliasesRoot,
+                    KeeperStoragePaths.RenamedDesktopAliasesRoot);
+            }
         }
         catch (Exception exception)
         {
