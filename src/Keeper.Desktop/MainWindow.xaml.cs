@@ -1149,15 +1149,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        _dataStore.ClearHistory();
         _history.Clear();
-        _dataStore.SaveHistory(_history);
         RefreshDashboard();
         SetStatus("Activity history cleared.");
     }
 
     private void AddHistory(string operation, string fileName, string status)
     {
-        _history.Insert(0, new ActivityEntry
+        var history = _dataStore.AppendHistory(new ActivityEntry
         {
             Timestamp = DateTime.Now,
             Operation = operation,
@@ -1165,11 +1165,32 @@ public partial class MainWindow : Window
             Status = status
         });
 
-        while (_history.Count > 250)
-            _history.RemoveAt(_history.Count - 1);
+        ReplaceVisibleHistory(history);
+    }
 
-        _dataStore.SaveHistory(_history);
+    private void ReplaceVisibleHistory(IEnumerable<ActivityEntry> history)
+    {
+        _history.Clear();
+        foreach (var item in history.Where(IsFileAccessEvent)
+                     .OrderByDescending(entry => entry.Timestamp)
+                     .Take(250))
+        {
+            _history.Add(item);
+        }
+
         RefreshDashboard();
+    }
+
+    private void Window_Activated(object? sender, EventArgs e)
+    {
+        try
+        {
+            ReplaceVisibleHistory(_dataStore.LoadHistory());
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "RefreshActivityHistory");
+        }
     }
 
     private void RefreshDashboard()
@@ -1305,6 +1326,5 @@ public partial class MainWindow : Window
         }
 
         _dataStore.SaveSettings(_settings);
-        _dataStore.SaveHistory(_history);
     }
 }
