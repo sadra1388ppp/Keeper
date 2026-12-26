@@ -7,7 +7,7 @@ KEEPER is a Windows desktop utility with two distinct file workflows: authentica
 Use **File Encryption** to create or restore encrypted copies of files:
 
 - KEEPER encrypts the actual file contents with AES-256-GCM. A separate `.keeperenc` file is created; the selected source file is never overwritten or deleted.
-- Password-based keys are derived with PBKDF2-HMAC-SHA256 (600,000 iterations) and a fresh random salt for each encrypted file.
+- Password-based keys are derived with PBKDF2-HMAC-SHA256 (600,000 iterations) and a fresh random salt for each encrypted file. New passwords must be at least 12 characters; existing encrypted files remain compatible with their original passwords.
 - Files are processed in authenticated 4 MiB records, so large files do not need to be loaded into memory all at once. Each record is bound to the file header and its sequence number.
 - The original filename and file length are stored inside encrypted metadata. Decryption restores the original filename in the selected output folder only after all records and the final integrity marker have been authenticated.
 - Wrong passwords, modified records, missing final markers, truncated files, and unexpected trailing data are rejected. Incomplete temporary output is removed on failure or cancellation.
