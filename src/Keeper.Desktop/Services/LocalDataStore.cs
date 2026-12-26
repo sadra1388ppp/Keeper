@@ -73,36 +73,41 @@ public sealed class LocalDataStore
         lock (_sync)
         {
             using var storeLock = AcquireStoreMutex();
-            try
-            {
-                var path = Path.Combine(_root, "activity.json");
-                if (!File.Exists(path))
-                    return [];
+            return LoadHistoryCore();
+        }
+    }
 
-                var fileInfo = new FileInfo(path);
-                if (fileInfo.Length > 2 * 1024 * 1024)
-                    throw new JsonException("The activity history is larger than KEEPER's supported limit.");
-
-                var history = JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path));
-                if (history is null)
-                    return [];
-
-                if (history.Count > 250 ||
-                    history.Any(entry => entry is null ||
-                                         entry.Operation is null ||
-                                         entry.FileName is null ||
-                                         entry.Status is null))
-                {
-                    throw new JsonException("The activity history contains invalid or excessive records.");
-                }
-
-                return history;
-            }
-            catch (JsonException exception)
-            {
-                PreserveCorruptedHistory(exception);
+    private List<ActivityEntry> LoadHistoryCore()
+    {
+        try
+        {
+            var path = Path.Combine(_root, "activity.json");
+            if (!File.Exists(path))
                 return [];
+
+            var fileInfo = new FileInfo(path);
+            if (fileInfo.Length > 2 * 1024 * 1024)
+                throw new JsonException("The activity history is larger than KEEPER's supported limit.");
+
+            var history = JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path));
+            if (history is null)
+                return [];
+
+            if (history.Count > 250 ||
+                history.Any(entry => entry is null ||
+                                     entry.Operation is null ||
+                                     entry.FileName is null ||
+                                     entry.Status is null))
+            {
+                throw new JsonException("The activity history contains invalid or excessive records.");
             }
+
+            return history;
+        }
+        catch (JsonException exception)
+        {
+            PreserveCorruptedHistory(exception);
+            return [];
         }
     }
 
@@ -118,7 +123,7 @@ public sealed class LocalDataStore
         lock (_sync)
         {
             using var storeLock = AcquireStoreMutex();
-            var history = LoadHistory();
+            var history = LoadHistoryCore();
             history.Insert(0, entry);
 
             if (history.Count > 250)
