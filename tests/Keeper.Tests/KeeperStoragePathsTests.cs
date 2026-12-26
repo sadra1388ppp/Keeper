@@ -225,6 +225,7 @@ public sealed class KeeperStoragePathsTests : IDisposable
         var ordinaryAliasDirectory = Path.Combine(desktopRepo, "Aliases", "build-cache");
         Directory.CreateDirectory(Path.Combine(desktopRepo, ".git", "objects"));
         Directory.CreateDirectory(ordinaryAliasDirectory);
+        File.WriteAllText(Path.Combine(desktopRepo, ".git", "config"), "[core]");
         File.WriteAllText(Path.Combine(desktopRepo, "Keeper.sln"), "solution");
         File.WriteAllText(Path.Combine(ordinaryAliasDirectory, "cache.txt"), "repository cache");
 
@@ -232,7 +233,7 @@ public sealed class KeeperStoragePathsTests : IDisposable
 
         Assert.False(moved);
         Assert.True(Directory.Exists(desktopRepo));
-        Assert.True(File.Exists(Path.Combine(desktopRepo, ".git", "objects").TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar + "missing") == false);
+        Assert.True(File.Exists(Path.Combine(desktopRepo, ".git", "config")));
         Assert.True(File.Exists(Path.Combine(desktopRepo, "Keeper.sln")));
         Assert.Equal(
             "repository cache",
