@@ -42,8 +42,13 @@ public sealed class LocalDataStore
 
             try
             {
-                return JsonSerializer.Deserialize<KeeperSettings>(File.ReadAllText(path))
-                       ?? throw new JsonException("The settings document contained no settings object.");
+                if (new FileInfo(path).Length > 1024 * 1024)
+                    throw new JsonException("The settings document is larger than KEEPER's supported limit.");
+
+                var settings = JsonSerializer.Deserialize<KeeperSettings>(File.ReadAllText(path))
+                               ?? throw new JsonException("The settings document contained no settings object.");
+                _settingsCanBeSaved = true;
+                return settings;
             }
             catch (JsonException exception)
             {
