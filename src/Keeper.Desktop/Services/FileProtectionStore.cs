@@ -141,8 +141,7 @@ public sealed class FileProtectionStore
         string password,
         string defaultApplicationPath)
     {
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("Enter a password.", nameof(password));
+        PasswordTools.ValidateNewPassword(password);
         if (string.IsNullOrWhiteSpace(defaultApplicationPath) || !File.Exists(defaultApplicationPath))
             throw new ArgumentException("The current default application could not be located.", nameof(defaultApplicationPath));
 
@@ -316,6 +315,7 @@ public sealed class FileProtectionStore
     {
         if (record is null ||
             string.IsNullOrEmpty(password) ||
+            password.Length > PasswordTools.MaximumPasswordLength ||
             record.Iterations is < MinimumAcceptedIterations or > MaximumAcceptedIterations)
         {
             return false;
