@@ -70,35 +70,49 @@ public static class TextTransformService
         byte[] ciphertext = new byte[plaintextBytes.Length];
         byte[] tag = new byte[TagSizeBytes];
         byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
-        byte[] key = Rfc2898DeriveBytes.Pbkdf2(
-            passwordBytes, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeySizeBytes);
+        byte[]? key = null;
 
         try
         {
+            key = Rfc2898DeriveBytes.Pbkdf2(
+                passwordBytes, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeySizeBytes);
+
             using var aes = new AesGcm(key, TagSizeBytes);
             aes.Encrypt(nonce, plaintextBytes, ciphertext, tag, AesPackageMagic);
 
             byte[] package = new byte[
                 AesPackageMagic.Length + salt.Length + nonce.Length + tag.Length + ciphertext.Length];
 
-            int offset = 0;
-            Buffer.BlockCopy(AesPackageMagic, 0, package, offset, AesPackageMagic.Length);
-            offset += AesPackageMagic.Length;
-            Buffer.BlockCopy(salt, 0, package, offset, salt.Length);
-            offset += salt.Length;
-            Buffer.BlockCopy(nonce, 0, package, offset, nonce.Length);
-            offset += nonce.Length;
-            Buffer.BlockCopy(tag, 0, package, offset, tag.Length);
-            offset += tag.Length;
-            Buffer.BlockCopy(ciphertext, 0, package, offset, ciphertext.Length);
+            try
+            {
+                int offset = 0;
+                Buffer.BlockCopy(AesPackageMagic, 0, package, offset, AesPackageMagic.Length);
+                offset += AesPackageMagic.Length;
+                Buffer.BlockCopy(salt, 0, package, offset, salt.Length);
+                offset += salt.Length;
+                Buffer.BlockCopy(nonce, 0, package, offset, nonce.Length);
+                offset += nonce.Length;
+                Buffer.BlockCopy(tag, 0, package, offset, tag.Length);
+                offset += tag.Length;
+                Buffer.BlockCopy(ciphertext, 0, package, offset, ciphertext.Length);
 
-            return Convert.ToBase64String(package);
+                return Convert.ToBase64String(package);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(package);
+            }
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(key);
+            if (key is not null)
+                CryptographicOperations.ZeroMemory(key);
             CryptographicOperations.ZeroMemory(passwordBytes);
             CryptographicOperations.ZeroMemory(plaintextBytes);
+            CryptographicOperations.ZeroMemory(salt);
+            CryptographicOperations.ZeroMemory(nonce);
+            CryptographicOperations.ZeroMemory(ciphertext);
+            CryptographicOperations.ZeroMemory(tag);
         }
     }
 
@@ -107,38 +121,57 @@ public static class TextTransformService
         PasswordTools.ValidateExistingPassword(password);
 
         byte[] package = Convert.FromBase64String(encodedPackage);
-        int headerLength = AesPackageMagic.Length + SaltSizeBytes + NonceSizeBytes + TagSizeBytes;
-
-        if (package.Length < headerLength ||
-            !package.AsSpan(0, AesPackageMagic.Length).SequenceEqual(AesPackageMagic))
-        {
-            throw new FormatException("This is not a supported KEEPER encrypted text package.");
-        }
-
-        int offset = AesPackageMagic.Length;
-        byte[] salt = package.AsSpan(offset, SaltSizeBytes).ToArray();
-        offset += SaltSizeBytes;
-        byte[] nonce = package.AsSpan(offset, NonceSizeBytes).ToArray();
-        offset += NonceSizeBytes;
-        byte[] tag = package.AsSpan(offset, TagSizeBytes).ToArray();
-        offset += TagSizeBytes;
-        byte[] ciphertext = package.AsSpan(offset).ToArray();
-        byte[] plaintext = new byte[ciphertext.Length];
-        byte[] passwordBytes = Encoding.UTF8.GetBytes(password);
-        byte[] key = Rfc2898DeriveBytes.Pbkdf2(
-            passwordBytes, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeySizeBytes);
+        byte[]? salt = null;
+        byte[]? nonce = null;
+        byte[]? tag = null;
+        byte[]? ciphertext = null;
+        byte[]? plaintext = null;
+        byte[]? passwordBytes = null;
+        byte[]? key = null;
 
         try
         {
+            int headerLength = AesPackageMagic.Length + SaltSizeBytes + NonceSizeBytes + TagSizeBytes;
+            if (package.Length < headerLength ||
+                !package.AsSpan(0, AesPackageMagic.Length).SequenceEqual(AesPackageMagic))
+            {
+                throw new FormatException("This is not a supported KEEPER encrypted text package.");
+            }
+
+            int offset = AesPackageMagic.Length;
+            salt = package.AsSpan(offset, SaltSizeBytes).ToArray();
+            offset += SaltSizeBytes;
+            nonce = package.AsSpan(offset, NonceSizeBytes).ToArray();
+            offset += NonceSizeBytes;
+            tag = package.AsSpan(offset, TagSizeBytes).ToArray();
+            offset += TagSizeBytes;
+            ciphertext = package.AsSpan(offset).ToArray();
+            plaintext = new byte[ciphertext.Length];
+            passwordBytes = Encoding.UTF8.GetBytes(password);
+            key = Rfc2898DeriveBytes.Pbkdf2(
+                passwordBytes, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, KeySizeBytes);
+
             using var aes = new AesGcm(key, TagSizeBytes);
             aes.Decrypt(nonce, ciphertext, tag, plaintext, AesPackageMagic);
             return Encoding.UTF8.GetString(plaintext);
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(key);
-            CryptographicOperations.ZeroMemory(passwordBytes);
-            CryptographicOperations.ZeroMemory(plaintext);
+            CryptographicOperations.ZeroMemory(package);
+            if (salt is not null)
+                CryptographicOperations.ZeroMemory(salt);
+            if (nonce is not null)
+                CryptographicOperations.ZeroMemory(nonce);
+            if (tag is not null)
+                CryptographicOperations.ZeroMemory(tag);
+            if (ciphertext is not null)
+                CryptographicOperations.ZeroMemory(ciphertext);
+            if (plaintext is not null)
+                CryptographicOperations.ZeroMemory(plaintext);
+            if (passwordBytes is not null)
+                CryptographicOperations.ZeroMemory(passwordBytes);
+            if (key is not null)
+                CryptographicOperations.ZeroMemory(key);
         }
     }
 
