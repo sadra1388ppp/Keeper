@@ -45,6 +45,36 @@ public sealed class FileEncryptionServiceTests
     }
 
     [Fact]
+    public async Task Decryption_hides_temporary_plaintext_until_the_authenticated_output_is_ready()
+    {
+        string root = CreateTemporaryDirectory();
+        try
+        {
+            string source = Path.Combine(root, "sensitive.bin");
+            string encrypted = Path.Combine(root, "sensitive.bin.keeperenc");
+            string outputFolder = Path.Combine(root, "out");
+            Directory.CreateDirectory(outputFolder);
+            await File.WriteAllBytesAsync(
+                source, RandomNumberGenerator.GetBytes(FileEncryptionService.ChunkSizeBytes + 1));
+            await _service.EncryptAsync(source, encrypted, "hidden-temp-test-password");
+
+            var progress = new HiddenTemporaryFileProgress(outputFolder);
+            await _service.DecryptAsync(encrypted, outputFolder, "hidden-temp-test-password", progress);
+
+            Assert.True(progress.SawHiddenTemporaryFile);
+            Assert.Empty(Directory.GetFiles(outputFolder, ".keeper-*.tmp"));
+
+            string restored = Path.Combine(outputFolder, "sensitive.bin");
+            Assert.True(File.Exists(restored));
+            Assert.False((File.GetAttributes(restored) & FileAttributes.Hidden) != 0);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Empty_file_round_trips()
     {
         string root = CreateTemporaryDirectory();
@@ -278,6 +308,24 @@ public sealed class FileEncryptionServiceTests
         finally
         {
             Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private sealed class HiddenTemporaryFileProgress(string outputFolder)
+        : IProgress<FileEncryptionProgress>
+    {
+        public bool SawHiddenTemporaryFile { get; private set; }
+
+        public void Report(FileEncryptionProgress value)
+        {
+            if (value.BytesProcessed <= 0)
+                return;
+
+            foreach (var path in Directory.GetFiles(outputFolder, ".keeper-*.tmp"))
+            {
+                if ((File.GetAttributes(path) & FileAttributes.Hidden) != 0)
+                    SawHiddenTemporaryFile = true;
+            }
         }
     }
 
