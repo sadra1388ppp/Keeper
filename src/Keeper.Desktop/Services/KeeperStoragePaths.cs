@@ -29,12 +29,15 @@ public static class KeeperStoragePaths
     /// Renames the legacy data folder. If the path is also a Git repository,
     /// only KEEPER's Aliases directory is moved; the repository root is never renamed.
     /// </summary>
-    public static void RenameLegacyDesktopFolder()
+    public static bool RenameLegacyDesktopFolder()
     {
-        RenameLegacyDesktopFolder(LegacyDesktopRoot, RenamedDesktopRoot);
+        return RenameLegacyDesktopFolder(LegacyDesktopRoot, RenamedDesktopRoot);
     }
 
-    public static void RenameLegacyDesktopFolder(string currentPath, string targetPath)
+    /// <summary>
+    /// Returns true only when the old alias paths are now present under the renamed folder.
+    /// </summary>
+    public static bool RenameLegacyDesktopFolder(string currentPath, string targetPath)
     {
         if (string.IsNullOrWhiteSpace(currentPath))
             throw new ArgumentException("The current Desktop folder path is required.", nameof(currentPath));
@@ -43,9 +46,11 @@ public static class KeeperStoragePaths
 
         var sourceRoot = Path.GetFullPath(currentPath);
         var destinationRoot = Path.GetFullPath(targetPath);
+        var sourceAliases = Path.Combine(sourceRoot, "Aliases");
+        var destinationAliases = Path.Combine(destinationRoot, "Aliases");
 
-        if (PathsEqual(sourceRoot, destinationRoot) || !Directory.Exists(sourceRoot))
-            return;
+        if (PathsEqual(sourceRoot, destinationRoot))
+            return false;
 
         if (IsSameOrSubdirectory(destinationRoot, sourceRoot) ||
             IsSameOrSubdirectory(sourceRoot, destinationRoot))
@@ -53,24 +58,30 @@ public static class KeeperStoragePaths
             throw new InvalidOperationException("The old and new Desktop folder paths cannot contain one another.");
         }
 
+        if (!Directory.Exists(sourceRoot))
+            return IsKeeperAliasDirectory(destinationAliases);
+
         if (IsRepositoryRoot(sourceRoot))
         {
             // Desktop\Keeper is also a common local clone path. Windows treats
             // Desktop\Keeper and Desktop\KEEPER as the same directory.
-            // Move only KEEPER-owned aliases; never enumerate or rename the repo.
-            var sourceAliases = Path.Combine(sourceRoot, "Aliases");
+            // Move only a directory with KEEPER's exact hidden alias layout;
+            // never move an ordinary Aliases folder from a source repository.
             if (!Directory.Exists(sourceAliases))
-                return;
+                return IsKeeperAliasDirectory(destinationAliases);
 
-            var destinationAliases = Path.Combine(destinationRoot, "Aliases");
+            if (!IsKeeperAliasDirectory(sourceAliases))
+                return false;
+
             if (File.Exists(destinationRoot))
                 throw new IOException("A file already exists with the new KEEPER data folder name.");
 
             MoveDirectorySafely(sourceAliases, destinationAliases);
-            return;
+            return !Directory.Exists(sourceAliases) && IsKeeperAliasDirectory(destinationAliases);
         }
 
         MoveDirectorySafely(sourceRoot, destinationRoot);
+        return !Directory.Exists(sourceRoot) && Directory.Exists(destinationRoot);
     }
 
     /// <summary>
@@ -245,6 +256,45 @@ public static class KeeperStoragePaths
             else
                 File.Move(sourceEntry, destinationEntry);
         }
+    }
+
+    private static bool IsKeeperAliasDirectory(string path)
+    {
+        if (!Directory.Exists(path))
+            return false;
+
+        var aliasDirectories = Directory.EnumerateFileSystemEntries(path).ToList();
+        if (aliasDirectories.Count == 0)
+            return false;
+
+        foreach (var aliasDirectory in aliasDirectories)
+        {
+            var attributes = File.GetAttributes(aliasDirectory);
+            if ((attributes & FileAttributes.Directory) == 0 ||
+                (attributes & FileAttributes.ReparsePoint) != 0 ||
+                (attributes & FileAttributes.Hidden) == 0)
+            {
+                return false;
+            }
+
+            var directoryName = Path.GetFileName(aliasDirectory);
+            const string prefix = ".keeper-open-";
+            if (!directoryName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ||
+                !Guid.TryParseExact(directoryName[prefix.Length..], "N", out _))
+            {
+                return false;
+            }
+
+            var entries = Directory.EnumerateFileSystemEntries(aliasDirectory).ToList();
+            if (entries.Count == 0 ||
+                entries.Any(entry =>
+                    (File.GetAttributes(entry) & FileAttributes.Directory) != 0))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsRepositoryRoot(string path)
