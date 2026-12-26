@@ -48,15 +48,47 @@ public partial class App : Application
         {
             // Explorer file-open requests get only the small access prompt.
             // The main KEEPER dashboard is not created for this launch path.
-            var prompt = new AccessPromptWindow(e.Args[openFileIndex + 1]);
-            MainWindow = prompt;
-            prompt.Show();
+            try
+            {
+                var prompt = new AccessPromptWindow(e.Args[openFileIndex + 1]);
+                MainWindow = prompt;
+                prompt.Show();
+            }
+            catch (Exception exception)
+            {
+                ShowStartupFailure(exception, "OpenProtectedFilePrompt");
+            }
+
             return;
         }
 
-        var window = new MainWindow();
-        MainWindow = window;
-        window.Show();
+        try
+        {
+            var window = new MainWindow();
+            MainWindow = window;
+            window.Show();
+        }
+        catch (Exception exception)
+        {
+            ShowStartupFailure(exception, "CreateMainWindow");
+        }
+    }
+
+    private void ShowStartupFailure(Exception exception, string context)
+    {
+        var logPath = KeeperDiagnostics.LogException(exception, context);
+        var details = string.IsNullOrWhiteSpace(logPath)
+            ? string.Empty
+            : Environment.NewLine + Environment.NewLine + "Diagnostic log: " + logPath;
+
+        MessageBox.Show(
+            "KEEPER could not start this window. No protected-file record was replaced. Check the local data files and diagnostic log before trying again." +
+            Environment.NewLine + Environment.NewLine + exception.Message + details,
+            "KEEPER startup failed",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+
+        Shutdown(2);
     }
 
     private void HandleDispatcherUnhandledException(
