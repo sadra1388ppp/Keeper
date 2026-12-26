@@ -392,6 +392,34 @@ public sealed class FileProtectionStoreTests : IDisposable
     }
 
     [Fact]
+    public void Verify_AllowsLegacyPasswordsLongerThanTheNewPasswordLimit()
+    {
+        string legacyPassword = new string('L', PasswordTools.MaximumPasswordLength + 1);
+        byte[] salt = RandomNumberGenerator.GetBytes(16);
+        byte[] hash = Rfc2898DeriveBytes.Pbkdf2(
+            legacyPassword, salt, 600_000, HashAlgorithmName.SHA256, 32);
+
+        var record = new Keeper.Desktop.Models.ProtectedFileRecord
+        {
+            SaltBase64 = Convert.ToBase64String(salt),
+            PasswordHashBase64 = Convert.ToBase64String(hash),
+            Iterations = 600_000
+        };
+
+        try
+        {
+            var store = new FileProtectionStore(Path.Combine(_root, "legacy-long-password-policy"));
+            Assert.True(store.Verify(record, legacyPassword));
+            Assert.False(store.Verify(record, "wrong-password"));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(salt);
+            CryptographicOperations.ZeroMemory(hash);
+        }
+    }
+
+    [Fact]
     public void Remove_WhenPolicyCommitFails_RestoresTheProtectedFilenameAndKeepsTheRecord()
     {
         var originalPath = Path.Combine(_root, "rollback-remove.docx");
