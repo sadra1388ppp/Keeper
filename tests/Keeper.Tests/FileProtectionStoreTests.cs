@@ -250,6 +250,91 @@ public sealed class FileProtectionStoreTests : IDisposable
         Assert.Equal(record.OriginalFilePath, updatedRecord.OriginalFilePath);
     }
 
+    [Fact]
+    public void CorruptedPolicyDatabase_IsPreservedAndDoesNotAllowNewRecordsToOverwriteIt()
+    {
+        var policyPath = Path.Combine(_root, "corrupted-policy");
+        Directory.CreateDirectory(policyPath);
+        var databasePath = Path.Combine(policyPath, "protected-files.json");
+        const string corruptedJson = "{ this is not valid json";
+        File.WriteAllText(databasePath, corruptedJson);
+
+        var sourcePath = Path.Combine(_root, "must-stay-original.docx");
+        File.WriteAllText(sourcePath, "original content");
+        var store = new FileProtectionStore(policyPath);
+
+        Assert.Throws<InvalidDataException>(() =>
+            store.Protect(sourcePath, "Safe password!23", _fakeApplicationPath));
+
+        Assert.Equal(corruptedJson, File.ReadAllText(databasePath));
+        Assert.Equal("original content", File.ReadAllText(sourcePath));
+        Assert.False(File.Exists(Path.ChangeExtension(sourcePath, ".KEEPER")));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(99_999)]
+    [InlineData(2_000_001)]
+    public void Verify_RejectsOutOfRangePbkdf2Iterations(int iterations)
+    {
+        var record = new Keeper.Desktop.Models.ProtectedFileRecord
+        {
+            SaltBase64 = Convert.ToBase64String(new byte[16]),
+            PasswordHashBase64 = Convert.ToBase64String(new byte[32]),
+            Iterations = iterations
+        };
+
+        var store = new FileProtectionStore(Path.Combine(_root, "iteration-policy"));
+
+        Assert.False(store.Verify(record, "password"));
+    }
+
+    [Fact]
+    public void Verify_RejectsMalformedSaltOrPasswordVerifierLength()
+    {
+        var store = new FileProtectionStore(Path.Combine(_root, "malformed-verifier-policy"));
+        var shortSalt = new Keeper.Desktop.Models.ProtectedFileRecord
+        {
+            SaltBase64 = Convert.ToBase64String(new byte[8]),
+            PasswordHashBase64 = Convert.ToBase64String(new byte[32]),
+            Iterations = 600_000
+        };
+        var shortHash = new Keeper.Desktop.Models.ProtectedFileRecord
+        {
+            SaltBase64 = Convert.ToBase64String(new byte[16]),
+            PasswordHashBase64 = Convert.ToBase64String(new byte[8]),
+            Iterations = 600_000
+        };
+
+        Assert.False(store.Verify(shortSalt, "password"));
+        Assert.False(store.Verify(shortHash, "password"));
+    }
+
+    [Fact]
+    public void Remove_WhenPolicyCommitFails_RestoresTheProtectedFilenameAndKeepsTheRecord()
+    {
+        var originalPath = Path.Combine(_root, "rollback-remove.docx");
+        var policyPath = Path.Combine(_root, "rollback-remove-policy");
+        Directory.CreateDirectory(policyPath);
+        File.WriteAllText(originalPath, "protected content");
+
+        var store = new FileProtectionStore(policyPath);
+        var record = store.Protect(originalPath, "Rollback password!23", _fakeApplicationPath);
+        var databasePath = Path.Combine(policyPath, "protected-files.json");
+
+        using (var databaseLock = new FileStream(
+                   databasePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.ThrowsAny<IOException>(() => store.Remove(record.FilePath));
+        }
+
+        Assert.True(File.Exists(record.FilePath));
+        Assert.True(File.Exists(record.OpenFilePath));
+        Assert.False(File.Exists(originalPath));
+        Assert.True(store.Verify(Assert.Single(store.GetAll()), "Rollback password!23"));
+        Assert.Equal("protected content", File.ReadAllText(record.FilePath));
+    }
+
     public void Dispose()
     {
         try
