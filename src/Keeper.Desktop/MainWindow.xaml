@@ -106,14 +106,7 @@
                             <TextBlock Text="Protect File" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button x:Name="EncryptDecryptNav" Style="{StaticResource NavigationButton}" Tag="2"
-                            Click="Navigate_Click" HorizontalContentAlignment="Left">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
-                            <TextBlock Text="Encrypt &amp; Decrypt" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="FileEncryptionNav" Style="{StaticResource NavigationButton}" Tag="3"
+                        <Button x:Name="FileEncryptionNav" Style="{StaticResource NavigationButton}" Tag="3"
                             Click="Navigate_Click" HorizontalContentAlignment="Left">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
@@ -125,6 +118,13 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
                             <TextBlock Text="Protected Files" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                <Button x:Name="EncryptDecryptNav" Style="{StaticResource NavigationButton}" Tag="2"
+                            Click="Navigate_Click" HorizontalContentAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8D7;" FontFamily="Segoe MDL2 Assets" FontSize="17" Width="32" VerticalAlignment="Center"/>
+                            <TextBlock Text="Encrypt &amp; Decrypt" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="ActivityNav" Style="{StaticResource NavigationButton}" Tag="5"
@@ -183,35 +183,163 @@
                 <TabItem>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="0,4,0,16">
-                            <Border CornerRadius="16" Padding="26" Margin="0,0,0,18"
+                            <Border CornerRadius="16" Padding="22" Margin="0,0,0,18"
+                                    Background="{DynamicResource CardBackground}"
                                     BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                        <GradientStop Color="{DynamicResource HeroStartColor}" Offset="0"/>
-                                        <GradientStop Color="{DynamicResource HeroEndColor}" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Border.Background>
                                 <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
-                                        <TextBlock Text="KEEPER WORKSPACE" Foreground="{DynamicResource AccentBrush}"
-                                                   FontSize="10" FontWeight="Bold" Margin="0,0,0,10"/>
-                                        <TextBlock Text="Your files, under control."
-                                                   FontSize="29" FontWeight="Bold"
-                                                   Foreground="{DynamicResource TextPrimary}"/>
-                                        <TextBlock Text="Protect a file or manage the files you have already added."
-                                                   Foreground="{DynamicResource TextMuted}" FontSize="13"
-                                                   Margin="0,9,0,0"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" MinWidth="190">
-                                        <Button Content="Protect a file" Click="DashboardProtect_Click"
-                                                MinHeight="44" Margin="0,0,0,9"/>
-                                        <Button Content="View protected files" Click="DashboardFiles_Click"
-                                                Style="{StaticResource SecondaryButton}" MinHeight="44"/>
-                                    </StackPanel>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Grid Grid.Row="0">
+                                        <StackPanel>
+                                            <TextBlock Text="SYSTEM OVERVIEW" Foreground="{DynamicResource AccentBrush}"
+                                                       FontSize="10" FontWeight="Bold"/>
+                                            <TextBlock Text="Live status of this computer"
+                                                       Foreground="{DynamicResource TextMuted}" FontSize="12"
+                                                       Margin="0,5,0,0"/>
+                                        </StackPanel>
+                                        <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Background="{DynamicResource AccentSoftBrush}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                                CornerRadius="12" Padding="11,7">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Ellipse x:Name="DashboardSystemStatusIndicator" Width="7" Height="7"
+                                                         Fill="{DynamicResource SuccessBrush}"
+                                                         VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                                <TextBlock x:Name="DashboardSystemHealthStatusText"
+                                                           Text="SYSTEM ONLINE" FontSize="9"
+                                                           FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"
+                                                           VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid Grid.Row="1" Margin="0,18,0,16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.05*"/>
+                                            <ColumnDefinition Width="0.95*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" CornerRadius="12" Padding="18"
+                                                Background="{DynamicResource InputBackground}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                                Margin="0,0,7,0">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="LOCAL SYSTEM TIME" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="9" FontWeight="Bold"/>
+                                                <TextBlock x:Name="DashboardClockText" Text="--:--:--"
+                                                           FontFamily="Consolas" FontSize="38" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,7,0,2"/>
+                                                <TextBlock x:Name="DashboardDateText" Text="Loading local date…"
+                                                           Foreground="{DynamicResource TextMuted}" FontSize="11"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Grid.Column="1" CornerRadius="12" Padding="18"
+                                                Background="{DynamicResource InputBackground}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                                Margin="7,0,0,0">
+                                            <Grid VerticalAlignment="Center">
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                    <RowDefinition Height="Auto"/>
+                                                </Grid.RowDefinitions>
+                                                <TextBlock Grid.Row="0" Text="DEVICE"
+                                                           Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="9" FontWeight="Bold"/>
+                                                <TextBlock Grid.Row="1" x:Name="DashboardMachineNameText"
+                                                           Text="Detecting computer…" FontSize="14"
+                                                           FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,3,0,8" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Row="2" x:Name="DashboardOperatingSystemText"
+                                                           Text="Detecting Windows version…"
+                                                           Foreground="{DynamicResource TextPrimary}" FontSize="11"
+                                                           TextWrapping="Wrap"/>
+                                                <TextBlock Grid.Row="3" x:Name="DashboardProcessorText"
+                                                           Text="Detecting processor…"
+                                                           Foreground="{DynamicResource TextMuted}" FontSize="10"
+                                                           Margin="0,5,0,0"/>
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+
+                                    <Grid Grid.Row="2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" CornerRadius="10" Padding="13"
+                                                Background="{DynamicResource InputBackground}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                                Margin="0,0,5,0">
+                                            <StackPanel>
+                                                <TextBlock Text="CPU LOAD" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="9" FontWeight="Bold"/>
+                                                <TextBlock x:Name="DashboardCpuValueText" Text="—" FontSize="25"
+                                                           FontWeight="Bold" Foreground="{DynamicResource AccentBrush}"
+                                                           Margin="0,5,0,2"/>
+                                                <TextBlock x:Name="DashboardCpuDetailText" Text="Sampling processor"
+                                                           Foreground="{DynamicResource TextMuted}" FontSize="9"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Grid.Column="1" CornerRadius="10" Padding="13"
+                                                Background="{DynamicResource InputBackground}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                                Margin="3,0">
+                                            <StackPanel>
+                                                <TextBlock Text="MEMORY" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="9" FontWeight="Bold"/>
+                                                <TextBlock x:Name="DashboardMemoryValueText" Text="—" FontSize="25"
+                                                           FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,5,0,2"/>
+                                                <TextBlock x:Name="DashboardMemoryDetailText" Text="Reading physical memory"
+                                                           Foreground="{DynamicResource TextMuted}" FontSize="9"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Grid.Column="2" CornerRadius="10" Padding="13"
+                                                Background="{DynamicResource InputBackground}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                                Margin="3,0">
+                                            <StackPanel>
+                                                <TextBlock Text="SYSTEM DRIVE" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="9" FontWeight="Bold"/>
+                                                <TextBlock x:Name="DashboardDiskValueText" Text="—" FontSize="25"
+                                                           FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,5,0,2"/>
+                                                <TextBlock x:Name="DashboardDiskDetailText" Text="Reading disk capacity"
+                                                           Foreground="{DynamicResource TextMuted}" FontSize="9"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border Grid.Column="3" CornerRadius="10" Padding="13"
+                                                Background="{DynamicResource InputBackground}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                                Margin="5,0,0,0">
+                                            <StackPanel>
+                                                <TextBlock Text="SYSTEM UPTIME" Foreground="{DynamicResource TextMuted}"
+                                                           FontSize="9" FontWeight="Bold"/>
+                                                <TextBlock x:Name="DashboardUptimeValueText" Text="—" FontSize="25"
+                                                           FontWeight="Bold" Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,5,0,2"/>
+                                                <TextBlock x:Name="DashboardUptimeDetailText" Text="Time since last boot"
+                                                           Foreground="{DynamicResource TextMuted}" FontSize="9"
+                                                           TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
                                 </Grid>
                             </Border>
 
