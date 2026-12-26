@@ -162,7 +162,9 @@ public sealed class KeeperStoragePathsTests : IDisposable
         var appData = Path.Combine(_root, "AppData", "Keeper");
         Directory.CreateDirectory(Path.Combine(desktopRepo, ".git", "objects", "00"));
         Directory.CreateDirectory(Path.Combine(desktopRepo, "Protection"));
+        Directory.CreateDirectory(Path.Combine(desktopRepo, "Protection", "Documentation"));
         Directory.CreateDirectory(Path.Combine(desktopRepo, "Logs"));
+        Directory.CreateDirectory(Path.Combine(desktopRepo, "Logs", "Archive"));
         Directory.CreateDirectory(Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing"));
 
         File.WriteAllText(Path.Combine(desktopRepo, ".git", "config"), "[core]");
@@ -171,7 +173,9 @@ public sealed class KeeperStoragePathsTests : IDisposable
         File.WriteAllText(Path.Combine(desktopRepo, "README.md"), "repository readme");
         File.WriteAllText(Path.Combine(desktopRepo, "settings.json"), "{\"theme\":\"dark\"}");
         File.WriteAllText(Path.Combine(desktopRepo, "Protection", "protected-files.json"), "{\"records\":[]}");
+        File.WriteAllText(Path.Combine(desktopRepo, "Protection", "Documentation", "notes.txt"), "repository documentation");
         File.WriteAllText(Path.Combine(desktopRepo, "Logs", "application-errors.log"), "log");
+        File.WriteAllText(Path.Combine(desktopRepo, "Logs", "Archive", "previous-build.log"), "repository build artifact");
         File.WriteAllText(
             Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing", "report.docx"),
             "hard link placeholder");
@@ -185,6 +189,14 @@ public sealed class KeeperStoragePathsTests : IDisposable
         Assert.Equal("git data", File.ReadAllText(Path.Combine(desktopRepo, ".git", "objects", "00", "git-object")));
         Assert.Equal("solution", File.ReadAllText(Path.Combine(desktopRepo, "Keeper.sln")));
         Assert.Equal("repository readme", File.ReadAllText(Path.Combine(desktopRepo, "README.md")));
+        Assert.Equal(
+            "repository documentation",
+            File.ReadAllText(Path.Combine(desktopRepo, "Protection", "Documentation", "notes.txt")));
+        Assert.Equal(
+            "repository build artifact",
+            File.ReadAllText(Path.Combine(desktopRepo, "Logs", "Archive", "previous-build.log")));
+        Assert.False(File.Exists(Path.Combine(appData, "Protection", "Documentation", "notes.txt")));
+        Assert.False(File.Exists(Path.Combine(appData, "Logs", "Archive", "previous-build.log")));
         Assert.True(File.Exists(Path.Combine(
             desktopRepo, "Aliases", ".keeper-open-existing", "report.docx")));
     }
