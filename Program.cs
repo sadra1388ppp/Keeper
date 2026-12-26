@@ -37,6 +37,16 @@ startInfo.ArgumentList.Add("run");
 startInfo.ArgumentList.Add("--project");
 startInfo.ArgumentList.Add(desktopProject);
 
+// The root launcher is also the executable registered for approved .KEEPER
+// double-clicks. Forward file-open arguments to the WPF app after "--" so
+// dotnet run does not consume them as launcher options.
+if (args.Length > 0)
+{
+    startInfo.ArgumentList.Add("--");
+    foreach (var argument in args)
+        startInfo.ArgumentList.Add(argument);
+}
+
 try
 {
     using var desktopProcess = Process.Start(startInfo);
