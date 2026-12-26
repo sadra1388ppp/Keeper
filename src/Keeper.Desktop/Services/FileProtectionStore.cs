@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using Keeper.Desktop.Models;
 using Microsoft.Win32;
@@ -15,14 +17,20 @@ namespace Keeper.Desktop.Services;
 public sealed class FileProtectionStore
 {
     private const int Iterations = 600_000;
+    private const int MinimumAcceptedIterations = 100_000;
+    private const int MaximumAcceptedIterations = 2_000_000;
     private const int SaltSize = 16;
     private const int HashSize = 32;
+
+    private static readonly ConcurrentDictionary<string, object> SyncRoots =
+        new(StringComparer.OrdinalIgnoreCase);
 
     private readonly string _storageRoot;
     private readonly string _aliasRoot;
     private readonly string _databasePath;
+    private readonly string _mutexName;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
-    private readonly object _sync = new();
+    private readonly object _sync;
 
     public FileProtectionStore(string? storageRoot = null)
     {
@@ -34,14 +42,22 @@ public sealed class FileProtectionStore
             : Path.Combine(_storageRoot, "Aliases");
 
         _databasePath = Path.Combine(_storageRoot, "protected-files.json");
+        _sync = SyncRoots.GetOrAdd(_databasePath, static _ => new object());
+
+        string mutexId = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(_databasePath)));
+        _mutexName = @"Local\Keeper.FileProtectionStore." + mutexId;
     }
 
     public IReadOnlyList<ProtectedFileRecord> GetAll()
     {
         lock (_sync)
+        {
+            using var databaseLock = AcquireDatabaseMutex();
             return Load().Records
                 .OrderBy(item => item.FileName, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+        }
     }
 
     /// <summary>
@@ -60,6 +76,7 @@ public sealed class FileProtectionStore
 
         lock (_sync)
         {
+            using var databaseLock = AcquireDatabaseMutex();
             var database = Load();
             var updatedCount = 0;
 
@@ -100,6 +117,7 @@ public sealed class FileProtectionStore
 
         lock (_sync)
         {
+            using var databaseLock = AcquireDatabaseMutex();
             var database = Load();
             if (database.DefaultApplications.TryGetValue(extension, out var savedApplication) &&
                 !string.IsNullOrWhiteSpace(savedApplication))
@@ -160,6 +178,7 @@ public sealed class FileProtectionStore
 
         lock (_sync)
         {
+            using var databaseLock = AcquireDatabaseMutex();
             var database = Load();
             if (database.Records.Any(item =>
                     PathEquals(item.FilePath, originalPath) ||
@@ -248,16 +267,30 @@ public sealed class FileProtectionStore
 
     public bool Verify(ProtectedFileRecord record, string password)
     {
+        if (record is null ||
+            string.IsNullOrEmpty(password) ||
+            record.Iterations is < MinimumAcceptedIterations or > MaximumAcceptedIterations)
+        {
+            return false;
+        }
+
+        byte[]? salt = null;
+        byte[]? expectedHash = null;
+        byte[]? actualHash = null;
+
         try
         {
-            var salt = Convert.FromBase64String(record.SaltBase64);
-            var expectedHash = Convert.FromBase64String(record.PasswordHashBase64);
-            var actualHash = Rfc2898DeriveBytes.Pbkdf2(
+            salt = Convert.FromBase64String(record.SaltBase64);
+            expectedHash = Convert.FromBase64String(record.PasswordHashBase64);
+            if (salt.Length != SaltSize || expectedHash.Length != HashSize)
+                return false;
+
+            actualHash = Rfc2898DeriveBytes.Pbkdf2(
                 password,
                 salt,
                 record.Iterations,
                 HashAlgorithmName.SHA256,
-                expectedHash.Length);
+                HashSize);
 
             return CryptographicOperations.FixedTimeEquals(actualHash, expectedHash);
         }
@@ -266,6 +299,15 @@ public sealed class FileProtectionStore
         {
             return false;
         }
+        finally
+        {
+            if (salt is not null)
+                CryptographicOperations.ZeroMemory(salt);
+            if (expectedHash is not null)
+                CryptographicOperations.ZeroMemory(expectedHash);
+            if (actualHash is not null)
+                CryptographicOperations.ZeroMemory(actualHash);
+        }
     }
 
     public bool Remove(string filePath)
@@ -273,6 +315,7 @@ public sealed class FileProtectionStore
         var normalizedPath = NormalizePath(filePath);
         lock (_sync)
         {
+            using var databaseLock = AcquireDatabaseMutex();
             var database = Load();
             var record = database.Records.FirstOrDefault(item =>
                 PathEquals(item.FilePath, normalizedPath) ||
@@ -282,73 +325,217 @@ public sealed class FileProtectionStore
             if (record is null)
                 return false;
 
-            if (!record.KeepOriginalExtension &&
-                !string.IsNullOrWhiteSpace(record.OriginalFilePath) &&
-                !PathEquals(record.FilePath, record.OriginalFilePath))
+            if (record.KeepOriginalExtension ||
+                string.IsNullOrWhiteSpace(record.OriginalFilePath) ||
+                PathEquals(record.FilePath, record.OriginalFilePath))
             {
-                if (File.Exists(record.OriginalFilePath))
-                    throw new IOException("The original file name is already in use. Move that file before removing this protection.");
-
-                // Restore the visible original path first. If the hidden app link is
-                // still held open by Word/Excel, its cleanup can be deferred safely.
-                File.Move(record.FilePath, record.OriginalFilePath);
-
-                var aliasDirectory = string.IsNullOrWhiteSpace(record.OpenFilePath)
-                    ? null
-                    : Path.GetDirectoryName(record.OpenFilePath);
-
-                try
-                {
-                    if (!string.IsNullOrWhiteSpace(record.OpenFilePath) && File.Exists(record.OpenFilePath))
-                        File.Delete(record.OpenFilePath);
-
-                    if (!string.IsNullOrWhiteSpace(aliasDirectory) && Directory.Exists(aliasDirectory))
-                        Directory.Delete(aliasDirectory, recursive: true);
-                }
-                catch (IOException)
-                {
-                    // The original path is restored and the policy will be removed.
-                    // A leftover hidden hard link is harmless and can be cleaned later.
-                }
-                catch (UnauthorizedAccessException)
-                {
-                    // Same best-effort cleanup behavior for a locked alias directory.
-                }
-
-                if (!string.IsNullOrWhiteSpace(aliasDirectory) && !Directory.Exists(aliasDirectory))
-                    TryCleanupLegacyDesktopAliasFolders(aliasDirectory);
+                database.Records.Remove(record);
+                Save(database);
+                return true;
             }
 
+            if (File.Exists(record.OriginalFilePath))
+                throw new IOException("The original file name is already in use. Move that file before removing this protection.");
+
+            // Move the file first, then persist the policy removal. If the policy
+            // write fails, put the file back so the existing record remains valid.
+            File.Move(record.FilePath, record.OriginalFilePath);
             database.Records.Remove(record);
-            Save(database);
+
+            try
+            {
+                Save(database);
+            }
+            catch (Exception saveException)
+            {
+                try
+                {
+                    if (File.Exists(record.OriginalFilePath) && !File.Exists(record.FilePath))
+                        File.Move(record.OriginalFilePath, record.FilePath);
+                }
+                catch (Exception rollbackException)
+                {
+                    throw new AggregateException(
+                        "KEEPER could not save the removal or restore the protected filename. Keep both files and contact support.",
+                        saveException,
+                        rollbackException);
+                }
+
+                throw;
+            }
+
+            // The file is now intentionally unprotected. Remove its hidden hard link
+            // after the database commit; a locked alias can be cleaned up later.
+            var aliasDirectory = string.IsNullOrWhiteSpace(record.OpenFilePath)
+                ? null
+                : Path.GetDirectoryName(record.OpenFilePath);
+
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(record.OpenFilePath) && File.Exists(record.OpenFilePath))
+                    File.Delete(record.OpenFilePath);
+
+                if (!string.IsNullOrWhiteSpace(aliasDirectory) && Directory.Exists(aliasDirectory))
+                    Directory.Delete(aliasDirectory, recursive: true);
+            }
+            catch (IOException)
+            {
+                // A leftover hard link references the same now-unprotected file.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Same best-effort cleanup behavior for a locked alias directory.
+            }
+
+            if (!string.IsNullOrWhiteSpace(aliasDirectory) && !Directory.Exists(aliasDirectory))
+                TryCleanupLegacyDesktopAliasFolders(aliasDirectory);
+
             return true;
         }
     }
 
     private ProtectionDatabase Load()
     {
+        if (!File.Exists(_databasePath))
+            return new ProtectionDatabase();
+
+        ProtectionDatabase? database;
         try
         {
-            if (!File.Exists(_databasePath))
-                return new ProtectionDatabase();
-
-            return JsonSerializer.Deserialize<ProtectionDatabase>(
-                       File.ReadAllText(_databasePath),
-                       _jsonOptions) ?? new ProtectionDatabase();
+            database = JsonSerializer.Deserialize<ProtectionDatabase>(
+                File.ReadAllText(_databasePath),
+                _jsonOptions);
         }
-        catch
+        catch (JsonException exception)
         {
-            // A damaged policy file must not crash the desktop UI.
-            return new ProtectionDatabase();
+            throw new InvalidDataException(
+                "KEEPER's protected-file database is damaged. The original database was preserved; KEEPER will not replace it with an empty database.",
+                exception);
         }
+
+        if (database is null ||
+            database.Records is null ||
+            database.DefaultApplications is null ||
+            database.Records.Any(record => record is null))
+        {
+            throw new InvalidDataException(
+                "KEEPER's protected-file database has an invalid structure. The original database was preserved.");
+        }
+
+        foreach (var record in database.Records)
+        {
+            if (string.IsNullOrWhiteSpace(record.FilePath) ||
+                record.FileName is null ||
+                record.Extension is null ||
+                record.OriginalFilePath is null ||
+                record.OpenFilePath is null ||
+                record.OriginalExtension is null ||
+                record.SaltBase64 is null ||
+                record.PasswordHashBase64 is null ||
+                record.DefaultApplicationPath is null)
+            {
+                throw new InvalidDataException(
+                    "KEEPER's protected-file database contains an incomplete record. The original database was preserved.");
+            }
+        }
+
+        if (database.DefaultApplications.Any(entry =>
+                string.IsNullOrWhiteSpace(entry.Key) || entry.Value is null))
+        {
+            throw new InvalidDataException(
+                "KEEPER's protected-file database contains an invalid application mapping. The original database was preserved.");
+        }
+
+        return database;
     }
 
     private void Save(ProtectionDatabase database)
     {
         Directory.CreateDirectory(_storageRoot);
         var temporaryPath = _databasePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(database, _jsonOptions));
-        File.Move(temporaryPath, _databasePath, overwrite: true);
+        byte[] serializedBytes = Encoding.UTF8.GetBytes(
+            JsonSerializer.Serialize(database, _jsonOptions));
+
+        try
+        {
+            using (var stream = new FileStream(
+                       temporaryPath,
+                       FileMode.CreateNew,
+                       FileAccess.Write,
+                       FileShare.None,
+                       16 * 1024,
+                       FileOptions.WriteThrough))
+            {
+                stream.Write(serializedBytes);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporaryPath, _databasePath, overwrite: true);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(serializedBytes);
+
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            catch (IOException)
+            {
+                // Preserve the original storage error; leftover temp files are harmless.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Preserve the original storage error; leftover temp files are harmless.
+            }
+        }
+    }
+
+    private IDisposable AcquireDatabaseMutex()
+    {
+        var mutex = new Mutex(initiallyOwned: false, name: _mutexName);
+        bool acquired = false;
+
+        try
+        {
+            try
+            {
+                acquired = mutex.WaitOne(TimeSpan.FromSeconds(30));
+            }
+            catch (AbandonedMutexException)
+            {
+                // The previous process ended while holding the lock. Ownership
+                // has been granted to this process; validate the database as usual.
+                acquired = true;
+            }
+
+            if (!acquired)
+                throw new IOException("Another KEEPER process is busy updating the protected-file database. Try again.");
+
+            return new MutexReleaser(mutex);
+        }
+        catch
+        {
+            if (!acquired)
+                mutex.Dispose();
+            throw;
+        }
+    }
+
+    private sealed class MutexReleaser(Mutex mutex) : IDisposable
+    {
+        public void Dispose()
+        {
+            try
+            {
+                mutex.ReleaseMutex();
+            }
+            finally
+            {
+                mutex.Dispose();
+            }
+        }
     }
 
     private static void TryCleanupLegacyDesktopAliasFolders(string aliasDirectory)
