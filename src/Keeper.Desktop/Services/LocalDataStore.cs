@@ -23,8 +23,10 @@ public sealed class LocalDataStore
             : Path.GetFullPath(storageRoot);
 
         _sync = SyncRoots.GetOrAdd(_root, static _ => new object());
+        string canonicalRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_root))
+            .ToUpperInvariant();
         string mutexId = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(_root)));
+            SHA256.HashData(Encoding.UTF8.GetBytes(canonicalRoot)));
         _mutexName = @"Local\Keeper.LocalDataStore." + mutexId;
     }
 
