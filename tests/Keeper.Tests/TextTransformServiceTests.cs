@@ -103,8 +103,8 @@ public sealed class TextTransformServiceTests
 
     [Theory]
     [InlineData("JBSWY3DP", "Hello")]
-    [InlineData("JBSWY3DP======", "Hello")]
     [InlineData("JBSW-Y3DP", "Hello")]
+    [InlineData("IE======", "A")]
     public void Base32_accepts_valid_padded_unpadded_and_grouped_input(string encoded, string expected)
     {
         Assert.Equal(expected, TextTransformService.Decode(encoded, "Base32").Output);
