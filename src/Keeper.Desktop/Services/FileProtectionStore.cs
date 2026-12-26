@@ -200,8 +200,8 @@ public sealed class FileProtectionStore
                 database.DefaultApplications[originalExtension] = normalizedApplicationPath;
             }
 
-            byte[]? generatedSalt = null;
-            byte[]? generatedHash = null;
+            byte[] generatedSalt = [];
+            byte[] generatedHash = [];
 
             try
             {
@@ -305,10 +305,8 @@ public sealed class FileProtectionStore
             }
             finally
             {
-                if (generatedSalt is not null)
-                    CryptographicOperations.ZeroMemory(generatedSalt);
-                if (generatedHash is not null)
-                    CryptographicOperations.ZeroMemory(generatedHash);
+                CryptographicOperations.ZeroMemory(generatedSalt);
+                CryptographicOperations.ZeroMemory(generatedHash);
             }
         }
     }
