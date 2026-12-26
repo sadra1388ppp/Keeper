@@ -21,6 +21,34 @@ public sealed class WindowsFileAssociationTests
     }
 
     [Fact]
+    public void IsKeeperOpenCommandCurrent_AcceptsTheExactCurrentCommand()
+    {
+        const string command =
+            "\"C:\\Program Files\\Keeper\\Keeper.exe\" --open-file \"%1\"";
+
+        Assert.True(WindowsFileAssociation.IsKeeperOpenCommandCurrent(command, command));
+        Assert.True(WindowsFileAssociation.IsKeeperOpenCommandCurrent(command, command.ToLowerInvariant()));
+    }
+
+    [Theory]
+    [InlineData(
+        "\"C:\\Old Location\\Keeper.exe\" --open-file \"%1\"",
+        "\"C:\\Current Location\\Keeper.exe\" --open-file \"%1\"")]
+    [InlineData(
+        "\"C:\\Keeper\\Keeper.exe\"",
+        "\"C:\\Keeper\\Keeper.exe\" --open-file \"%1\"")]
+    [InlineData("", "\"C:\\Keeper\\Keeper.exe\" --open-file \"%1\"")]
+    public void IsKeeperOpenCommandCurrent_RejectsMissingOrStaleCommands(
+        string registeredCommand,
+        string expectedCommand)
+    {
+        Assert.False(
+            WindowsFileAssociation.IsKeeperOpenCommandCurrent(
+                registeredCommand,
+                expectedCommand));
+    }
+
+    [Fact]
     public void IsLegacyKeeperAssociationRegistered_IsReadOnlyAndDoesNotThrow()
     {
         var exception = Record.Exception(
