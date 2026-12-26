@@ -325,7 +325,10 @@ public sealed class FileProtectionStoreTests : IDisposable
         using (var databaseLock = new FileStream(
                    databasePath, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Assert.ThrowsAny<IOException>(() => store.Remove(record.FilePath));
+            Exception exception = Assert.ThrowsAny<Exception>(() => store.Remove(record.FilePath));
+            Assert.True(
+                exception is IOException or UnauthorizedAccessException,
+                $"Expected a file-lock persistence failure, but got {exception.GetType().Name}.");
         }
 
         Assert.True(File.Exists(record.FilePath));
