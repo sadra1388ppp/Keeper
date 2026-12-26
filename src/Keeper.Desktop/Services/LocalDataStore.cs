@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using Keeper.Desktop.Models;
 
@@ -36,8 +37,7 @@ public sealed class LocalDataStore
 
     public void SaveSettings(KeeperSettings settings)
     {
-        Directory.CreateDirectory(_root);
-        File.WriteAllText(
+        WriteJsonAtomically(
             Path.Combine(_root, "settings.json"),
             JsonSerializer.Serialize(settings, _jsonOptions));
     }
@@ -62,9 +62,51 @@ public sealed class LocalDataStore
 
     public void SaveHistory(IEnumerable<ActivityEntry> history)
     {
-        Directory.CreateDirectory(_root);
-        File.WriteAllText(
+        WriteJsonAtomically(
             Path.Combine(_root, "activity.json"),
             JsonSerializer.Serialize(history.Take(250).ToList(), _jsonOptions));
+    }
+
+    private void WriteJsonAtomically(string destinationPath, string json)
+    {
+        Directory.CreateDirectory(_root);
+
+        var temporaryPath = destinationPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        byte[] content = Encoding.UTF8.GetBytes(json);
+
+        try
+        {
+            using (var stream = new FileStream(
+                       temporaryPath,
+                       FileMode.CreateNew,
+                       FileAccess.Write,
+                       FileShare.None,
+                       16 * 1024,
+                       FileOptions.WriteThrough))
+            {
+                stream.Write(content);
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporaryPath, destinationPath, overwrite: true);
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(content);
+
+            try
+            {
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+            catch (IOException)
+            {
+                // A leftover temporary settings/history file is safe to remove later.
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // Do not mask the original persistence error.
+            }
+        }
     }
 }
