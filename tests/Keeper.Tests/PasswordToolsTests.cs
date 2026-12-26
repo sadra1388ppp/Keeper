@@ -21,6 +21,21 @@ public sealed class PasswordToolsTests
     }
 
     [Fact]
+    public void ValidateNewPassword_RequiresAtLeastTwelveCharacters()
+    {
+        Assert.Throws<ArgumentException>(() => PasswordTools.ValidateNewPassword("short"));
+        PasswordTools.ValidateNewPassword("long-enough-password");
+    }
+
+    [Fact]
+    public void ValidateExistingPassword_AllowsShortLegacyPasswordsButBoundsInputLength()
+    {
+        PasswordTools.ValidateExistingPassword("1234");
+        Assert.Throws<ArgumentException>(() =>
+            PasswordTools.ValidateExistingPassword(new string('x', PasswordTools.MaximumPasswordLength + 1)));
+    }
+
+    [Fact]
     public void Generate_RejectsLengthsBelowTwelve()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => PasswordTools.Generate(11));
@@ -29,8 +44,8 @@ public sealed class PasswordToolsTests
     [Theory]
     [InlineData("", "Password strength: not set")]
     [InlineData("abc", "Password strength: weak")]
-    [InlineData("Abcdefgh", "Password strength: fair")]
-    [InlineData("Abcdef12", "Password strength: good")]
+    [InlineData("Abcdefgh", "Password strength: weak — use at least 12 characters")]
+    [InlineData("Abcdef12", "Password strength: weak — use at least 12 characters")]
     [InlineData("Abcdefgh1!yz", "Password strength: strong")]
     public void Describe_ReturnsExpectedStrength(string password, string expected)
     {
