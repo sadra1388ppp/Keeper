@@ -75,8 +75,19 @@ public static class WindowsFileAssociation
         if (!OperatingSystem.IsWindows())
             return false;
 
-        return IsLegacyKeeperProgId(GetCurrentExtensionProgId()) ||
-               IsLegacyKeeperProgId(GetUserChoiceProgId());
+        try
+        {
+            return IsLegacyKeeperProgId(GetCurrentExtensionProgId()) ||
+                   IsLegacyKeeperProgId(GetUserChoiceProgId());
+        }
+        catch (Exception exception) when (
+            exception is IOException
+                or UnauthorizedAccessException
+                or SecurityException
+                or ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static bool IsLegacyKeeperProgId(string? progId)
