@@ -288,7 +288,11 @@ public static class KeeperStoragePaths
             var entries = Directory.EnumerateFileSystemEntries(aliasDirectory).ToList();
             if (entries.Count == 0 ||
                 entries.Any(entry =>
-                    (File.GetAttributes(entry) & FileAttributes.Directory) != 0))
+                {
+                    var entryAttributes = File.GetAttributes(entry);
+                    return (entryAttributes & FileAttributes.Directory) != 0 ||
+                           (entryAttributes & FileAttributes.ReparsePoint) != 0;
+                }))
             {
                 return false;
             }
