@@ -50,7 +50,7 @@ public sealed class FileEncryptionService
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ValidatePassword(password);
+        PasswordTools.ValidateNewPassword(password);
         string source = Path.GetFullPath(RequirePath(inputPath, nameof(inputPath)));
         string destination = Path.GetFullPath(RequirePath(outputPath, nameof(outputPath)));
 
@@ -184,7 +184,7 @@ public sealed class FileEncryptionService
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ValidatePassword(password);
+        PasswordTools.ValidateExistingPassword(password);
         string source = Path.GetFullPath(RequirePath(inputPath, nameof(inputPath)));
         string destinationDirectory = Path.GetFullPath(RequirePath(outputDirectory, nameof(outputDirectory)));
 
@@ -626,12 +626,6 @@ public sealed class FileEncryptionService
         string suffix = deviceName[prefix.Length..];
         return suffix is "1" or "2" or "3" or "4" or "5" or "6" or "7" or "8" or "9"
             or "¹" or "²" or "³";
-    }
-
-    private static void ValidatePassword(string password)
-    {
-        if (string.IsNullOrWhiteSpace(password))
-            throw new ArgumentException("An encryption password is required.", nameof(password));
     }
 
     private static string RequirePath(string path, string parameterName)
