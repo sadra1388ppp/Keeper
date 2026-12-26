@@ -317,7 +317,7 @@ public sealed class FileProtectionStore
     {
         if (record is null ||
             string.IsNullOrEmpty(password) ||
-            password.Length > PasswordTools.MaximumPasswordLength ||
+            password.Length > PasswordTools.MaximumExistingPasswordLength ||
             record.Iterations is < MinimumAcceptedIterations or > MaximumAcceptedIterations)
         {
             return false;
