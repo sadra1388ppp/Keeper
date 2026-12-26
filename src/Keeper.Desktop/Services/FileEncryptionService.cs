@@ -572,12 +572,11 @@ public sealed class FileEncryptionService
             deviceName.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
             deviceName.Equals("CONIN$", StringComparison.OrdinalIgnoreCase) ||
             deviceName.Equals("CONOUT$", StringComparison.OrdinalIgnoreCase) ||
-            (deviceName.Length == 4 &&
-             (deviceName.StartsWith("COM", StringComparison.OrdinalIgnoreCase) ||
-              deviceName.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) &&
-             deviceName[3] is >= '1' and <= '9');
+            IsReservedNumberedDeviceName(deviceName, "COM") ||
+            IsReservedNumberedDeviceName(deviceName, "LPT");
 
-        if (fileName is "." or ".." ||
+        if (fileName.Length > 255 ||
+            fileName is "." or ".." ||
             fileName.EndsWith(' ') ||
             fileName.EndsWith('.') ||
             fileName.IndexOfAny(['/', '\\', ':']) >= 0 ||
@@ -587,6 +586,16 @@ public sealed class FileEncryptionService
         {
             throw new InvalidDataException("The encrypted file contains an invalid original filename.");
         }
+    }
+
+    private static bool IsReservedNumberedDeviceName(string deviceName, string prefix)
+    {
+        if (!deviceName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        string suffix = deviceName[prefix.Length..];
+        return suffix is "1" or "2" or "3" or "4" or "5" or "6" or "7" or "8" or "9"
+            or "¹" or "²" or "³";
     }
 
     private static void ValidatePassword(string password)
