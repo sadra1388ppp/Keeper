@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Keeper.Desktop.Models;
@@ -6,7 +8,12 @@ namespace Keeper.Desktop.Services;
 
 public sealed class LocalDataStore
 {
+    private static readonly ConcurrentDictionary<string, object> SyncRoots =
+        new(StringComparer.OrdinalIgnoreCase);
+
     private readonly string _root;
+    private readonly string _mutexName;
+    private readonly object _sync;
     private readonly JsonSerializerOptions _jsonOptions = new() { WriteIndented = true };
 
     public LocalDataStore(string? storageRoot = null)
@@ -14,6 +21,11 @@ public sealed class LocalDataStore
         _root = storageRoot is null
             ? KeeperStoragePaths.AppDataRoot
             : Path.GetFullPath(storageRoot);
+
+        _sync = SyncRoots.GetOrAdd(_root, static _ => new object());
+        string mutexId = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(_root)));
+        _mutexName = @"Local\Keeper.LocalDataStore." + mutexId;
     }
 
     public KeeperSettings LoadSettings()
@@ -27,9 +39,9 @@ public sealed class LocalDataStore
                        ?? new KeeperSettings();
             }
         }
-        catch
+        catch (JsonException)
         {
-            // Invalid or outdated settings are safely replaced with defaults.
+            // Invalid or outdated preferences safely fall back to defaults.
         }
 
         return new KeeperSettings();
@@ -37,9 +49,13 @@ public sealed class LocalDataStore
 
     public void SaveSettings(KeeperSettings settings)
     {
-        WriteJsonAtomically(
-            Path.Combine(_root, "settings.json"),
-            JsonSerializer.Serialize(settings, _jsonOptions));
+        lock (_sync)
+        {
+            using var storeLock = AcquireStoreMutex();
+            WriteJsonAtomically(
+                Path.Combine(_root, "settings.json"),
+                JsonSerializer.Serialize(settings, _jsonOptions));
+        }
     }
 
     public List<ActivityEntry> LoadHistory()
@@ -47,24 +63,99 @@ public sealed class LocalDataStore
         try
         {
             var path = Path.Combine(_root, "activity.json");
-            if (File.Exists(path))
-            {
-                return JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path)) ?? [];
-            }
-        }
-        catch
-        {
-            // A damaged history file must not prevent KEEPER from starting.
-        }
+            if (!File.Exists(path))
+                return [];
 
-        return [];
+            return JsonSerializer.Deserialize<List<ActivityEntry>>(File.ReadAllText(path)) ?? [];
+        }
+        catch (JsonException exception)
+        {
+            PreserveCorruptedHistory(exception);
+            return [];
+        }
     }
 
+    /// <summary>
+    /// Appends one activity event using a cross-process lock so separate KEEPER
+    /// password prompts cannot overwrite events written by the main window.
+    /// Returns the complete, newest-first history retained on disk.
+    /// </summary>
+    public List<ActivityEntry> AppendHistory(ActivityEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+
+        lock (_sync)
+        {
+            using var storeLock = AcquireStoreMutex();
+            var history = LoadHistory();
+            history.Insert(0, entry);
+
+            if (history.Count > 250)
+                history.RemoveRange(250, history.Count - 250);
+
+            WriteJsonAtomically(
+                Path.Combine(_root, "activity.json"),
+                JsonSerializer.Serialize(history, _jsonOptions));
+
+            return history;
+        }
+    }
+
+    public void ClearHistory()
+    {
+        lock (_sync)
+        {
+            using var storeLock = AcquireStoreMutex();
+            WriteJsonAtomically(
+                Path.Combine(_root, "activity.json"),
+                JsonSerializer.Serialize(new List<ActivityEntry>(), _jsonOptions));
+        }
+    }
+
+    /// <summary>
+    /// Compatibility method for callers that intentionally replace the whole history.
+    /// New event writers should use AppendHistory to avoid stale-snapshot lost updates.
+    /// </summary>
     public void SaveHistory(IEnumerable<ActivityEntry> history)
     {
-        WriteJsonAtomically(
-            Path.Combine(_root, "activity.json"),
-            JsonSerializer.Serialize(history.Take(250).ToList(), _jsonOptions));
+        lock (_sync)
+        {
+            using var storeLock = AcquireStoreMutex();
+            WriteJsonAtomically(
+                Path.Combine(_root, "activity.json"),
+                JsonSerializer.Serialize(history.Take(250).ToList(), _jsonOptions));
+        }
+    }
+
+    private void PreserveCorruptedHistory(JsonException exception)
+    {
+        var path = Path.Combine(_root, "activity.json");
+        if (!File.Exists(path))
+            return;
+
+        try
+        {
+            var backupPath = path + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff");
+            if (File.Exists(backupPath))
+                backupPath += "-" + Guid.NewGuid().ToString("N");
+
+            File.Move(path, backupPath);
+            KeeperDiagnostics.LogException(exception, "LoadHistory");
+        }
+        catch (IOException backupException)
+        {
+            KeeperDiagnostics.LogException(backupException, "PreserveCorruptedHistory");
+            throw new InvalidDataException(
+                "KEEPER's activity history is damaged and could not be backed up. The original file was left untouched.",
+                exception);
+        }
+        catch (UnauthorizedAccessException backupException)
+        {
+            KeeperDiagnostics.LogException(backupException, "PreserveCorruptedHistory");
+            throw new InvalidDataException(
+                "KEEPER's activity history is damaged and could not be backed up. The original file was left untouched.",
+                exception);
+        }
     }
 
     private void WriteJsonAtomically(string destinationPath, string json)
@@ -92,7 +183,7 @@ public sealed class LocalDataStore
         }
         finally
         {
-            System.Security.Cryptography.CryptographicOperations.ZeroMemory(content);
+            CryptographicOperations.ZeroMemory(content);
 
             try
             {
@@ -106,6 +197,50 @@ public sealed class LocalDataStore
             catch (UnauthorizedAccessException)
             {
                 // Do not mask the original persistence error.
+            }
+        }
+    }
+
+    private IDisposable AcquireStoreMutex()
+    {
+        var mutex = new Mutex(initiallyOwned: false, name: _mutexName);
+        bool acquired = false;
+
+        try
+        {
+            try
+            {
+                acquired = mutex.WaitOne(TimeSpan.FromSeconds(30));
+            }
+            catch (AbandonedMutexException)
+            {
+                acquired = true;
+            }
+
+            if (!acquired)
+                throw new IOException("Another KEEPER process is busy updating local data. Try again.");
+
+            return new MutexReleaser(mutex);
+        }
+        catch
+        {
+            if (!acquired)
+                mutex.Dispose();
+            throw;
+        }
+    }
+
+    private sealed class MutexReleaser(Mutex mutex) : IDisposable
+    {
+        public void Dispose()
+        {
+            try
+            {
+                mutex.ReleaseMutex();
+            }
+            finally
+            {
+                mutex.Dispose();
             }
         }
     }
