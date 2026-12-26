@@ -117,15 +117,13 @@ public partial class AccessPromptWindow : Window
         try
         {
             var localStore = new LocalDataStore();
-            var history = localStore.LoadHistory();
-            history.Insert(0, new ActivityEntry
+            localStore.AppendHistory(new ActivityEntry
             {
                 Timestamp = DateTime.Now,
                 Operation = operation,
                 FileName = Path.GetFileName(_filePath),
                 Status = status
             });
-            localStore.SaveHistory(history);
         }
         catch (Exception exception)
         {
