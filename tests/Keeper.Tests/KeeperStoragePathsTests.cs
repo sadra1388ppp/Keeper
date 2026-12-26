@@ -190,29 +190,54 @@ public sealed class KeeperStoragePathsTests : IDisposable
     }
 
     [Fact]
-    public void RenameLegacyDesktopFolder_WhenSourceIsRepositoryRootMovesOnlyAliases()
+    public void RenameLegacyDesktopFolder_WhenSourceIsRepositoryRootMovesOnlyRecognizedKeeperAliases()
     {
         var desktop = Path.Combine(_root, "Desktop");
         var desktopRepo = Path.Combine(desktop, "Keeper");
         var newDataRoot = Path.Combine(desktop, "Keeper Data");
+        var aliasName = ".keeper-open-" + Guid.NewGuid().ToString("N");
+        var sourceAliasDirectory = Path.Combine(desktopRepo, "Aliases", aliasName);
         Directory.CreateDirectory(Path.Combine(desktopRepo, ".git", "objects"));
-        Directory.CreateDirectory(Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing"));
+        Directory.CreateDirectory(sourceAliasDirectory);
+        File.SetAttributes(sourceAliasDirectory, File.GetAttributes(sourceAliasDirectory) | FileAttributes.Hidden);
         File.WriteAllText(Path.Combine(desktopRepo, "Keeper.csproj"), "project");
         File.WriteAllText(Path.Combine(desktopRepo, ".git", "config"), "[core]");
-        File.WriteAllText(
-            Path.Combine(desktopRepo, "Aliases", ".keeper-open-existing", "report.docx"),
-            "existing alias");
+        File.WriteAllText(Path.Combine(sourceAliasDirectory, "report.docx"), "existing alias");
 
-        KeeperStoragePaths.RenameLegacyDesktopFolder(desktopRepo, newDataRoot);
+        bool moved = KeeperStoragePaths.RenameLegacyDesktopFolder(desktopRepo, newDataRoot);
 
+        Assert.True(moved);
         Assert.True(Directory.Exists(desktopRepo));
         Assert.True(File.Exists(Path.Combine(desktopRepo, "Keeper.csproj")));
         Assert.True(File.Exists(Path.Combine(desktopRepo, ".git", "config")));
         Assert.False(Directory.Exists(Path.Combine(desktopRepo, "Aliases")));
         Assert.Equal(
             "existing alias",
-            File.ReadAllText(Path.Combine(
-                newDataRoot, "Aliases", ".keeper-open-existing", "report.docx")));
+            File.ReadAllText(Path.Combine(newDataRoot, "Aliases", aliasName, "report.docx")));
+    }
+
+    [Fact]
+    public void RenameLegacyDesktopFolder_DoesNotMoveOrdinaryAliasesFromARepository()
+    {
+        var desktop = Path.Combine(_root, "Desktop");
+        var desktopRepo = Path.Combine(desktop, "Keeper");
+        var newDataRoot = Path.Combine(desktop, "Keeper Data");
+        var ordinaryAliasDirectory = Path.Combine(desktopRepo, "Aliases", "build-cache");
+        Directory.CreateDirectory(Path.Combine(desktopRepo, ".git", "objects"));
+        Directory.CreateDirectory(ordinaryAliasDirectory);
+        File.WriteAllText(Path.Combine(desktopRepo, "Keeper.sln"), "solution");
+        File.WriteAllText(Path.Combine(ordinaryAliasDirectory, "cache.txt"), "repository cache");
+
+        bool moved = KeeperStoragePaths.RenameLegacyDesktopFolder(desktopRepo, newDataRoot);
+
+        Assert.False(moved);
+        Assert.True(Directory.Exists(desktopRepo));
+        Assert.True(File.Exists(Path.Combine(desktopRepo, ".git", "objects").TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar + "missing") == false);
+        Assert.True(File.Exists(Path.Combine(desktopRepo, "Keeper.sln")));
+        Assert.Equal(
+            "repository cache",
+            File.ReadAllText(Path.Combine(ordinaryAliasDirectory, "cache.txt")));
+        Assert.False(Directory.Exists(newDataRoot));
     }
 
     public void Dispose()
