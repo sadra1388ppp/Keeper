@@ -44,8 +44,9 @@ public sealed class FileProtectionStore
         _databasePath = Path.Combine(_storageRoot, "protected-files.json");
         _sync = SyncRoots.GetOrAdd(_databasePath, static _ => new object());
 
+        string canonicalDatabasePath = Path.GetFullPath(_databasePath).ToUpperInvariant();
         string mutexId = Convert.ToHexString(
-            SHA256.HashData(Encoding.UTF8.GetBytes(_databasePath)));
+            SHA256.HashData(Encoding.UTF8.GetBytes(canonicalDatabasePath)));
         _mutexName = @"Local\Keeper.FileProtectionStore." + mutexId;
     }
 
