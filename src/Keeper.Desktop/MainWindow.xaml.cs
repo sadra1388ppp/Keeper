@@ -1149,23 +1149,42 @@ public partial class MainWindow : Window
             return;
         }
 
-        _dataStore.ClearHistory();
-        _history.Clear();
-        RefreshDashboard();
-        SetStatus("Activity history cleared.");
+        try
+        {
+            _dataStore.ClearHistory();
+            _history.Clear();
+            RefreshDashboard();
+            SetStatus("Activity history cleared.");
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "ClearHistory");
+            ShowMessage(
+                "KEEPER could not clear the activity history. The existing history has been preserved. " + exception.Message,
+                "History could not be cleared");
+        }
     }
 
     private void AddHistory(string operation, string fileName, string status)
     {
-        var history = _dataStore.AppendHistory(new ActivityEntry
+        try
         {
-            Timestamp = DateTime.Now,
-            Operation = operation,
-            FileName = fileName,
-            Status = status
-        });
+            var history = _dataStore.AppendHistory(new ActivityEntry
+            {
+                Timestamp = DateTime.Now,
+                Operation = operation,
+                FileName = fileName,
+                Status = status
+            });
 
-        ReplaceVisibleHistory(history);
+            ReplaceVisibleHistory(history);
+        }
+        catch (Exception exception)
+        {
+            // Activity history is diagnostic only. A logging failure must never
+            // turn a completed protect/unprotect operation into a reported failure.
+            KeeperDiagnostics.LogException(exception, "AddHistory");
+        }
     }
 
     private void ReplaceVisibleHistory(IEnumerable<ActivityEntry> history)
@@ -1325,6 +1344,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        _dataStore.SaveSettings(_settings);
+        try
+        {
+            _dataStore.SaveSettings(_settings);
+        }
+        catch (Exception exception)
+        {
+            // Settings are preferences only; never block closing or interrupt file operations.
+            KeeperDiagnostics.LogException(exception, "SaveSettingsOnClose");
+        }
     }
 }
