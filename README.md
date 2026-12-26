@@ -19,6 +19,7 @@ The `.keeperenc` format uses the versioned `KPRF0001` header. Keep the original 
 ## Protect and open a file (without content encryption)
 
 - Select an existing file in **Protect File** and set a password.
+- New Protect File passwords must be at least 12 characters. Existing protected-file records remain compatible with their original passwords.
 - KEEPER stores a salted PBKDF2 password verifier and remembers the file's normal desktop application.
 - KEEPER settings, activity history, password records, and diagnostic logs are stored under `%LOCALAPPDATA%\\Keeper`. On the first launch after this update, ordinary data is copied back from `Desktop\\KEEPER` and verified before its old copy is removed. Existing hard-link aliases are moved by a directory rename to `Desktop\\Keeper Data\\Aliases`; KEEPER also updates their saved paths, preserving the links to the protected files. If `Desktop\\Keeper` is the Git source repository, KEEPER leaves that repository intact and moves only its KEEPER-owned `Aliases` directory. The data folder is removed automatically when its final protected file is unprotected.
 - By default, KEEPER replaces the original filename extension with \`.KEEPER\` (for example, \`report.docx\` becomes \`report.KEEPER\`). This changes only the filename extension; it does not convert or encrypt the file contents. KEEPER creates a hidden same-volume hard link with the original extension so the saved application can still open and save the same underlying file.
