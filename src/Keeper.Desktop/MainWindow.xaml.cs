@@ -17,6 +17,10 @@ public partial class MainWindow : Window
 {
     private readonly LocalDataStore _dataStore = new();
     private readonly FileProtectionStore _protectionStore = new();
+    private readonly SystemStatusService _systemStatusService = new();
+    private readonly System.Windows.Threading.DispatcherTimer _dashboardRefreshTimer =
+        new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private long _lastSystemMetricsRefreshSecond = -1;
     private readonly ObservableCollection<ActivityEntry> _history = [];
     private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
@@ -32,6 +36,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _dashboardRefreshTimer.Tick += DashboardRefreshTimer_Tick;
         UpdateFileEncryptionMode();
         UpdateTransformControls();
         UpdateTransformStats();
@@ -221,6 +226,8 @@ public partial class MainWindow : Window
         StatusText.Text = "Explicit file access ready";
         UpdateNavigationState(0);
         ApplyResponsiveLayout();
+        RefreshDashboardSystemStatus();
+        _dashboardRefreshTimer.Start();
 
         if (_protectedFiles.Any(record =>
                 string.Equals(record.Extension, WindowsFileAssociation.ProtectedFileExtension, StringComparison.OrdinalIgnoreCase)) &&
@@ -1253,6 +1260,108 @@ public partial class MainWindow : Window
         }
     }
 
+    private void DashboardRefreshTimer_Tick(object? sender, EventArgs e)
+    {
+        RefreshDashboardSystemStatus();
+    }
+
+    private void RefreshDashboardSystemStatus()
+    {
+        var now = DateTime.Now;
+        DashboardClockText.Text = now.ToString("HH:mm:ss");
+        DashboardDateText.Text = now.ToString("dddd, dd MMMM yyyy");
+
+        long currentSecond = now.Ticks / TimeSpan.TicksPerSecond;
+        if (currentSecond == _lastSystemMetricsRefreshSecond)
+            return;
+
+        _lastSystemMetricsRefreshSecond = currentSecond;
+        var snapshot = _systemStatusService.Capture();
+
+        DashboardMachineNameText.Text = snapshot.MachineName;
+        DashboardOperatingSystemText.Text = snapshot.OperatingSystem;
+        DashboardProcessorText.Text =
+            $"{snapshot.LogicalProcessorCount} logical processors · {snapshot.Architecture}";
+
+        DashboardSystemHealthStatusText.Text = snapshot.IsMonitoringAvailable
+            ? "SYSTEM ONLINE"
+            : "LIMITED DATA";
+
+        DashboardSystemStatusIndicator.Fill = snapshot.IsMonitoringAvailable
+            ? (Brush)FindResource("SuccessBrush")
+            : (Brush)FindResource("WarningBrush");
+
+        if (snapshot.CpuUsagePercent is double cpuUsage)
+        {
+            DashboardCpuValueText.Text = $"{cpuUsage:0}%";
+            DashboardCpuDetailText.Text = "Total processor utilization";
+        }
+        else
+        {
+            DashboardCpuValueText.Text = "…";
+            DashboardCpuDetailText.Text = "Sampling processor activity";
+        }
+
+        if (snapshot.TotalPhysicalMemoryBytes is ulong totalMemory && totalMemory > 0 &&
+            snapshot.AvailablePhysicalMemoryBytes is ulong availableMemory &&
+            availableMemory <= totalMemory)
+        {
+            ulong usedMemory = totalMemory - availableMemory;
+            double memoryUsage = usedMemory * 100d / totalMemory;
+            DashboardMemoryValueText.Text = $"{memoryUsage:0}%";
+            DashboardMemoryDetailText.Text =
+                $"{FormatSystemBytes(usedMemory)} / {FormatSystemBytes(totalMemory)} used";
+        }
+        else
+        {
+            DashboardMemoryValueText.Text = "—";
+            DashboardMemoryDetailText.Text = "Physical memory unavailable";
+        }
+
+        if (snapshot.TotalSystemDriveBytes is ulong totalDrive && totalDrive > 0 &&
+            snapshot.AvailableSystemDriveBytes is ulong availableDrive &&
+            availableDrive <= totalDrive)
+        {
+            ulong usedDrive = totalDrive - availableDrive;
+            double diskUsage = usedDrive * 100d / totalDrive;
+            DashboardDiskValueText.Text = $"{diskUsage:0}%";
+            DashboardDiskDetailText.Text =
+                $"{snapshot.SystemDrive} · {FormatSystemBytes(availableDrive)} free";
+        }
+        else
+        {
+            DashboardDiskValueText.Text = "—";
+            DashboardDiskDetailText.Text = "System drive unavailable";
+        }
+
+        DashboardUptimeValueText.Text = FormatSystemUptime(snapshot.Uptime);
+        DashboardUptimeDetailText.Text =
+            $"Since boot · {snapshot.Uptime:hh\\:mm\\:ss}";
+    }
+
+    private static string FormatSystemBytes(ulong bytes)
+    {
+        string[] units = ["B", "KB", "MB", "GB", "TB"];
+        double value = bytes;
+        int unitIndex = 0;
+
+        while (value >= 1024 && unitIndex < units.Length - 1)
+        {
+            value /= 1024;
+            unitIndex++;
+        }
+
+        return $"{value:0.#} {units[unitIndex]}";
+    }
+
+    private static string FormatSystemUptime(TimeSpan uptime)
+    {
+        if (uptime.TotalDays >= 1)
+            return $"{(int)uptime.TotalDays}d {uptime.Hours:00}h";
+
+        return $"{uptime.Hours:00}h {uptime.Minutes:00}m";
+    }
+
     private void RefreshDashboard()
     {
         var protectedCount = _protectedFiles.Count;
@@ -1384,6 +1493,8 @@ public partial class MainWindow : Window
             e.Cancel = true;
             return;
         }
+
+        _dashboardRefreshTimer.Stop();
 
         try
         {
