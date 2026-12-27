@@ -43,6 +43,23 @@ public sealed class DefaultApplicationLauncherTests : IDisposable
         Assert.Equal(new[] { Path.GetFullPath(filePath) }, startInfo.ArgumentList);
     }
 
+    [Theory]
+    [InlineData(".pdf")]
+    [InlineData(".PDF")]
+    public void ShouldUseWindowsDefault_UsesCurrentAssociationForPdf(string extension)
+    {
+        Assert.True(DefaultApplicationLauncher.ShouldUseWindowsDefault(extension));
+    }
+
+    [Theory]
+    [InlineData(".docx")]
+    [InlineData(".png")]
+    [InlineData(".exe")]
+    public void ShouldUseWindowsDefault_DoesNotOverrideOtherFileTypes(string extension)
+    {
+        Assert.False(DefaultApplicationLauncher.ShouldUseWindowsDefault(extension));
+    }
+
     [Fact]
     public void IsShellDefaultApplication_RecognizesOnlyThePersistedSentinel()
     {
