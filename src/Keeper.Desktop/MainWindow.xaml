@@ -234,11 +234,6 @@
                     </Border>
                 </StackPanel>
             </Grid>
-                        <TextBlock x:Name="StatusText" Visibility="Collapsed"
-                                   Text="Shell password gate ready"/>
-                    </Grid>
-                </Border>
-            </Grid>
 
             <TabControl x:Name="MainTabs" Grid.Row="1" Background="Transparent" BorderThickness="0">
                 <TabControl.Template>
