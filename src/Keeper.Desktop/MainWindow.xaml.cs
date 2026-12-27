@@ -16,6 +16,11 @@ namespace Keeper.Desktop;
 public partial class MainWindow : Window
 {
     private readonly LocalDataStore _dataStore = new();
+    private readonly AppLockService _appLockService;
+    private readonly DispatcherTimer _idleLockTimer =
+        new() { Interval = TimeSpan.FromSeconds(1) };
+    private DateTime _lastUserActivityUtc = DateTime.UtcNow;
+    private bool _isLockDialogOpen;
     private readonly FileProtectionStore _protectionStore = new();
     private readonly SystemStatusService _systemStatusService = new();
     private readonly System.Windows.Threading.DispatcherTimer _dashboardRefreshTimer =
@@ -37,10 +42,12 @@ public partial class MainWindow : Window
     private string _fileEncryptionSourcePath = string.Empty;
     private string _fileEncryptionOutputDirectory = string.Empty;
 
-    public MainWindow()
+    public MainWindow(AppLockService? appLockService = null)
     {
+        _appLockService = appLockService ?? new AppLockService();
         InitializeComponent();
         _dashboardRefreshTimer.Tick += DashboardRefreshTimer_Tick;
+        _idleLockTimer.Tick += IdleLockTimer_Tick;
         UpdateFileEncryptionMode();
         UpdateTransformControls();
         UpdateTransformStats();
@@ -232,6 +239,13 @@ public partial class MainWindow : Window
         ApplyResponsiveLayout();
         RefreshDashboardSystemStatus();
         _dashboardRefreshTimer.Start();
+        _lastUserActivityUtc = DateTime.UtcNow;
+        InputManager.Current.PreProcessInput += Application_PreProcessInput;
+        RefreshAppLockSettingsUi();
+        ShowAppLockReminderOnce();
+
+        if (_appLockService.HasPassword)
+            _idleLockTimer.Start();
 
         if (_protectedFiles.Any(record =>
                 string.Equals(record.Extension, WindowsFileAssociation.ProtectedFileExtension, StringComparison.OrdinalIgnoreCase)) &&
@@ -305,6 +319,9 @@ public partial class MainWindow : Window
 
     private void NavigateTo(int index)
     {
+        if (index != 0 && AppLockReminderBanner is not null)
+            AppLockReminderBanner.Visibility = Visibility.Collapsed;
+
         MainTabs.SelectedIndex = index;
 
         var page = index switch
@@ -1158,6 +1175,156 @@ public partial class MainWindow : Window
         RefreshDashboard();
     }
 
+    private void Application_PreProcessInput(object sender, PreProcessInputEventArgs e)
+    {
+        // Track keyboard and mouse input across all KEEPER windows, including dialogs.
+        if (e.StagingItem.Input is MouseEventArgs or KeyboardEventArgs)
+            _lastUserActivityUtc = DateTime.UtcNow;
+    }
+
+    private void IdleLockTimer_Tick(object? sender, EventArgs e)
+    {
+        if (!_appLockService.HasPassword || _isLockDialogOpen)
+            return;
+
+        if (DateTime.UtcNow - _lastUserActivityUtc < TimeSpan.FromSeconds(30))
+            return;
+
+        LockForInactivity();
+    }
+
+    private void LockForInactivity()
+    {
+        if (_isLockDialogOpen || !_appLockService.HasPassword)
+            return;
+
+        _isLockDialogOpen = true;
+        _idleLockTimer.Stop();
+        _dashboardRefreshTimer.Stop();
+
+        try
+        {
+            var prompt = new AppLockWindow(
+                _appLockService,
+                isSetup: false,
+                isDarkTheme: _settings.IsDarkTheme)
+            {
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+
+            if (prompt.ShowDialog() != true)
+            {
+                Close();
+                return;
+            }
+
+            _lastUserActivityUtc = DateTime.UtcNow;
+            SetStatus("Workspace unlocked.");
+            RefreshDashboardSystemStatus();
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "UnlockAfterInactivity");
+            ShowMessage(
+                "KEEPER could not unlock safely. The application will close. " + exception.Message,
+                "Workspace remains locked");
+            Close();
+            return;
+        }
+        finally
+        {
+            _isLockDialogOpen = false;
+            if (IsLoaded && IsVisible)
+            {
+                _dashboardRefreshTimer.Start();
+                if (_appLockService.HasPassword)
+                    _idleLockTimer.Start();
+            }
+        }
+    }
+
+    private void ShowAppLockReminderOnce()
+    {
+        if (_appLockService.HasPassword || _appLockService.HasShownReminder)
+            return;
+
+        AppLockReminderBanner.Visibility = Visibility.Visible;
+
+        try
+        {
+            _appLockService.MarkReminderShown();
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "MarkAppLockReminderShown");
+        }
+    }
+
+    private void RefreshAppLockSettingsUi()
+    {
+        bool enabled = _appLockService.HasPassword;
+        AppLockStatusText.Text = enabled
+            ? "Master password is active. KEEPER locks at startup and after 30 seconds of inactivity."
+            : "No master password is set. Add one to require authentication when KEEPER opens.";
+
+        AppLockSettingsButton.Visibility = enabled
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+    }
+
+    private void AppLockSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenAppLockSetup();
+    }
+
+    private void AppLockReminderSetPassword_Click(object sender, RoutedEventArgs e)
+    {
+        OpenAppLockSetup();
+    }
+
+    private void DismissAppLockReminder_Click(object sender, RoutedEventArgs e)
+    {
+        AppLockReminderBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void OpenAppLockSetup()
+    {
+        if (_appLockService.HasPassword)
+        {
+            RefreshAppLockSettingsUi();
+            return;
+        }
+
+        try
+        {
+            var setup = new AppLockWindow(
+                _appLockService,
+                isSetup: true,
+                isDarkTheme: _settings.IsDarkTheme)
+            {
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+
+            if (setup.ShowDialog() != true)
+                return;
+
+            AppLockReminderBanner.Visibility = Visibility.Collapsed;
+            RefreshAppLockSettingsUi();
+            _lastUserActivityUtc = DateTime.UtcNow;
+            _idleLockTimer.Start();
+            SetStatus("Master password enabled. KEEPER will lock after 30 seconds of inactivity.");
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "SetAppLockPassword");
+            ShowMessage(
+                "KEEPER could not save the master password. No password was enabled. " + exception.Message,
+                "Password was not saved");
+        }
+    }
+
     private void SelectLightTheme_Click(object sender, RoutedEventArgs e)
     {
         SetTheme(false);
@@ -1628,6 +1795,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        _idleLockTimer.Stop();
+        InputManager.Current.PreProcessInput -= Application_PreProcessInput;
         _dashboardRefreshTimer.Stop();
 
         try

@@ -70,7 +70,25 @@ public partial class App : Application
 
         try
         {
-            var window = new MainWindow();
+            var appLockService = new AppLockService();
+            var settings = new LocalDataStore().LoadSettings();
+
+            if (appLockService.HasPassword)
+            {
+                var passwordPrompt = new AppLockWindow(
+                    appLockService,
+                    isSetup: false,
+                    isDarkTheme: settings.IsDarkTheme);
+
+                // Closing the prompt exits KEEPER; it never bypasses authentication.
+                if (passwordPrompt.ShowDialog() != true)
+                {
+                    Shutdown();
+                    return;
+                }
+            }
+
+            var window = new MainWindow(appLockService);
             MainWindow = window;
             window.Show();
         }
