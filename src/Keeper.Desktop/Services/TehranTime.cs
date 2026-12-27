@@ -183,16 +183,22 @@ public static class TehranTime
             request[0] = 0x23; // NTP version 4, client mode.
 
             DateTimeOffset t1 = DateTimeOffset.UtcNow;
+            long sendStopwatchTicks = Stopwatch.GetTimestamp();
             WriteNtpTimestamp(request, 40, t1);
             await client.SendAsync(request.AsMemory(), timeout.Token).ConfigureAwait(false);
 
             var response = await client.ReceiveAsync(timeout.Token).ConfigureAwait(false);
             long receiveStopwatchTicks = Stopwatch.GetTimestamp();
-            DateTimeOffset t4 = DateTimeOffset.UtcNow;
+            long localElapsedTicks = (long)((receiveStopwatchTicks - sendStopwatchTicks) *
+                (double)TimeSpan.TicksPerSecond / Stopwatch.Frequency);
+            DateTimeOffset t4 = t1.AddTicks(localElapsedTicks);
             byte[] packet = response.Buffer;
 
-            if (packet.Length < 48)
+            if (packet.Length < 48 ||
+                !packet.AsSpan(24, 8).SequenceEqual(request.AsSpan(40, 8)))
+            {
                 return null;
+            }
 
             int leapIndicator = packet[0] >> 6;
             int version = (packet[0] >> 3) & 0x07;
@@ -278,7 +284,7 @@ public static class TehranTime
     private static void WriteNtpTimestamp(byte[] packet, int offset, DateTimeOffset utc)
     {
         long ntpTicks = checked(utc.UtcTicks + NtpToUnixEpochTicks);
-        uint seconds = checked((uint)(ntpTicks / TimeSpan.TicksPerSecond));
+        uint seconds = unchecked((uint)(ntpTicks / TimeSpan.TicksPerSecond));
         uint fraction = (uint)(((ulong)(ntpTicks % TimeSpan.TicksPerSecond) << 32) /
                                TimeSpan.TicksPerSecond);
 
