@@ -1716,7 +1716,6 @@ public partial class MainWindow : Window
         var now = TehranTime.Now;
         DashboardDigitalClockText.Text = now.ToString("HH:mm:ss");
         DashboardClockDateText.Text = now.ToString("ddd, dd MMM yyyy").ToUpperInvariant();
-        ClockSyncStatusText.Text = TehranTime.SynchronizationStatus;
 
         double seconds = now.Second + now.Millisecond / 1000d;
         if (ClockSecondHand.RenderTransform is RotateTransform secondRotation)
