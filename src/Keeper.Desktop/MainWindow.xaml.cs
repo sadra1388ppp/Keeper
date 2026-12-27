@@ -1426,12 +1426,11 @@ public partial class MainWindow : Window
 
     private void ShowAppLockReminderIfNeeded()
     {
-        if (_appLockService.HasPassword || _appLockService.HasDismissedReminder)
-            return;
-
-        // Showing the reminder does not dismiss it. Persist only an explicit
-        // user dismissal or successful master-password creation.
-        AppLockReminderBanner.Visibility = Visibility.Visible;
+        // This is a persistent setup notice: it is visible whenever no master
+        // password is configured, regardless of any legacy dismissal flag.
+        AppLockReminderBanner.Visibility = _appLockService.HasPassword
+            ? Visibility.Collapsed
+            : Visibility.Visible;
     }
 
     private void RefreshAppLockSettingsUi()
@@ -1554,24 +1553,6 @@ public partial class MainWindow : Window
     private void AppLockReminderSetPassword_Click(object sender, RoutedEventArgs e)
     {
         OpenAppLockSetup();
-    }
-
-    private void DismissAppLockReminder_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            _appLockService.MarkReminderDismissed();
-            AppLockReminderBanner.Visibility = Visibility.Collapsed;
-            SetStatus("Master password reminder dismissed.");
-        }
-        catch (Exception exception)
-        {
-            KeeperDiagnostics.LogException(exception, "DismissAppLockReminder");
-            ShowMessage(
-                "KEEPER could not save your choice. The reminder will stay visible and appear again next time. " +
-                exception.Message,
-                "Reminder was not dismissed");
-        }
     }
 
     private void OpenAppLockSetup()
