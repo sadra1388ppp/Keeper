@@ -173,7 +173,7 @@
                                 <ColumnDefinition Width="42"/>
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="1,0,10,0">
-                                <TextBlock Text="LOCAL TIME" FontSize="7" FontWeight="Bold"
+                                <TextBlock Text="TEHRAN TIME" FontSize="7" FontWeight="Bold"
                                            Foreground="{DynamicResource TextMuted}"/>
                                 <TextBlock x:Name="DashboardDigitalClockText" Text="00:00:00"
                                            FontFamily="Consolas" FontSize="16" FontWeight="Bold"
