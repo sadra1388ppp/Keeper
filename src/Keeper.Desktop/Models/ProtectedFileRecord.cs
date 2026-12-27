@@ -1,3 +1,5 @@
+using Keeper.Desktop.Services;
+
 namespace Keeper.Desktop.Models;
 
 public sealed class ProtectedFileRecord
@@ -13,5 +15,5 @@ public sealed class ProtectedFileRecord
     public string PasswordHashBase64 { get; set; } = string.Empty;
     public int Iterations { get; set; } = 600_000;
     public string DefaultApplicationPath { get; set; } = string.Empty;
-    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAtUtc { get; set; } = TehranTime.UtcNow;
 }
