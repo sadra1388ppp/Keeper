@@ -1077,7 +1077,7 @@ public partial class MainWindow : Window
 
             visiblePasswordTextBox.Visibility = Visibility.Collapsed;
             passwordBox.Visibility = Visibility.Visible;
-            visibilityGlyph.Text = "\\uE890";
+            visibilityGlyph.Text = "\uE890";
             visibilityButton.ToolTip = "Show password";
             passwordBox.Focus();
             Keyboard.Focus(passwordBox);
@@ -1087,7 +1087,7 @@ public partial class MainWindow : Window
         visiblePasswordTextBox.Text = passwordBox.Password;
         passwordBox.Visibility = Visibility.Collapsed;
         visiblePasswordTextBox.Visibility = Visibility.Visible;
-        visibilityGlyph.Text = "\\uE8A7";
+        visibilityGlyph.Text = "\uE8A7";
         visibilityButton.ToolTip = "Hide password";
         visiblePasswordTextBox.Focus();
         Keyboard.Focus(visiblePasswordTextBox);
