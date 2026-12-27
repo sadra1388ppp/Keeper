@@ -470,6 +470,12 @@ public sealed class FileProtectionStore
                 "KEEPER's protected-file database exceeds the supported size limit. The original database was preserved.");
         }
 
+        // An empty file is treated as an empty policy only. Non-empty malformed
+        // JSON remains a hard error so existing protected-file records are never
+        // silently discarded.
+        if (databaseFile.Length == 0)
+            return new ProtectionDatabase();
+
         ProtectionDatabase? database;
         try
         {
