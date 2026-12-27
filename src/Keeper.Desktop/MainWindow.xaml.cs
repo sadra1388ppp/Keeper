@@ -240,6 +240,7 @@ public partial class MainWindow : Window
         ApplyResponsiveLayout();
         RefreshDashboardSystemStatus();
         _dashboardRefreshTimer.Start();
+        TehranTime.StartBackgroundSynchronization();
         _lastUserActivityUtc = DateTime.UtcNow;
         InputManager.Current.PreProcessInput += Application_PreProcessInput;
         RefreshAppLockSettingsUi();
@@ -1665,7 +1666,7 @@ public partial class MainWindow : Window
         {
             var history = _dataStore.AppendHistory(new ActivityEntry
             {
-                Timestamp = DateTime.UtcNow,
+                Timestamp = TehranTime.UtcNow,
                 Operation = operation,
                 FileName = fileName,
                 Status = status
@@ -1716,6 +1717,7 @@ public partial class MainWindow : Window
         var now = TehranTime.Now;
         DashboardDigitalClockText.Text = now.ToString("HH:mm:ss");
         DashboardClockDateText.Text = now.ToString("ddd, dd MMM yyyy").ToUpperInvariant();
+        ClockSyncStatusText.Text = TehranTime.SynchronizationStatus;
 
         double seconds = now.Second + now.Millisecond / 1000d;
         if (ClockSecondHand.RenderTransform is RotateTransform secondRotation)
