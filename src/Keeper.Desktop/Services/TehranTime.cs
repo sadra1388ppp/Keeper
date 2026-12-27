@@ -67,8 +67,9 @@ public static class TehranTime
             : "NOT SYNCED · DEVICE CLOCK FALLBACK";
 
     /// <summary>
-    /// Starts initial synchronization immediately and refreshes it periodically.
-    /// This method is safe to call more than once.
+    /// Starts periodic NTP refreshes after the initial startup synchronization.
+    /// Failed initial synchronization is retried once per minute; successful
+    /// synchronization is refreshed every 20 minutes. Safe to call more than once.
     /// </summary>
     public static void StartBackgroundSynchronization()
     {
@@ -79,7 +80,9 @@ public static class TehranTime
         {
             while (true)
             {
-                await Task.Delay(TimeSpan.FromMinutes(20)).ConfigureAwait(false);
+                await Task.Delay(
+                    IsNetworkSynchronized ? TimeSpan.FromMinutes(20) : TimeSpan.FromMinutes(1))
+                    .ConfigureAwait(false);
                 await SynchronizeFromNetworkAsync().ConfigureAwait(false);
             }
         });
