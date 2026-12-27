@@ -138,7 +138,7 @@ public partial class AccessPromptWindow : Window
             var localStore = new LocalDataStore();
             localStore.AppendHistory(new ActivityEntry
             {
-                Timestamp = DateTime.UtcNow,
+                Timestamp = TehranTime.UtcNow,
                 Operation = operation,
                 FileName = Path.GetFileName(_filePath),
                 Status = status
