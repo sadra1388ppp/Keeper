@@ -82,10 +82,30 @@
 
             <!-- PASSWORD FORM -->
             <StackPanel Grid.Row="3" VerticalAlignment="Top">
-                <TextBlock Text="MASTER PASSWORD"
-                           FontSize="9" FontWeight="Bold"
-                           Foreground="{DynamicResource TextMuted}"
-                           Margin="1,0,0,9"/>
+                <Grid Margin="0,0,0,9">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="PasswordLabel"
+                               Text="MASTER PASSWORD"
+                               FontSize="9" FontWeight="Bold"
+                               Foreground="{DynamicResource TextMuted}"
+                               VerticalAlignment="Center"
+                               Margin="1,0,0,0"/>
+                    <Button x:Name="GeneratePasswordButton"
+                            Grid.Column="1"
+                            Content="GENERATE"
+                            Visibility="Collapsed"
+                            Click="GeneratePasswordButton_Click"
+                            Background="{DynamicResource AccentSoftBrush}"
+                            Foreground="{DynamicResource AccentBrush}"
+                            BorderBrush="{DynamicResource LineBrush}"
+                            BorderThickness="1"
+                            Padding="11,6"
+                            FontSize="9" FontWeight="Bold"
+                            Cursor="Hand"/>
+                </Grid>
 
                 <Grid Height="50" ClipToBounds="False">
                     <Grid.ColumnDefinitions>
@@ -157,7 +177,8 @@
                 <StackPanel x:Name="ConfirmPanel"
                             Visibility="Collapsed"
                             Margin="0,18,0,0">
-                    <TextBlock Text="CONFIRM MASTER PASSWORD"
+                    <TextBlock x:Name="ConfirmPasswordLabel"
+                               Text="CONFIRM MASTER PASSWORD"
                                FontSize="9" FontWeight="Bold"
                                Foreground="{DynamicResource TextMuted}"
                                Margin="1,0,0,9"/>

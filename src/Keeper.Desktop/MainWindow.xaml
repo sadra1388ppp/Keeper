@@ -666,8 +666,20 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                            <TextBlock Text="PASSWORD" Foreground="{DynamicResource TextPrimary}"
-                                                       FontWeight="SemiBold" FontSize="11"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="PASSWORD" Foreground="{DynamicResource TextPrimary}"
+                                                           FontWeight="SemiBold" FontSize="11"
+                                                           VerticalAlignment="Center"/>
+                                                <Button Grid.Column="1" Content="Generate"
+                                                        Style="{StaticResource SecondaryButton}"
+                                                        MinWidth="84" Height="28" Padding="9,4"
+                                                        FontSize="9" Margin="0,0,0,2"
+                                                        Click="ProtectFileGeneratePassword_Click"/>
+                                            </Grid>
                                             <PasswordBox x:Name="ProtectPassword" Height="48"
                                                          Margin="0,7,0,0" Padding="13,8"
                                                          PasswordChanged="ProtectPassword_Changed"/>
@@ -917,9 +929,22 @@
                                                 Margin="10,0,0,0" Click="BrowseFileEncryptionOutput_Click"/>
                                     </Grid>
 
-                                    <TextBlock x:Name="FileEncryptionPasswordLabel" Text="ENCRYPTION PASSWORD"
-                                               Foreground="{DynamicResource TextMuted}" FontSize="10"
-                                               FontWeight="Bold"/>
+                                    <Grid Margin="0,0,0,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock x:Name="FileEncryptionPasswordLabel" Text="ENCRYPTION PASSWORD"
+                                                   Foreground="{DynamicResource TextMuted}" FontSize="10"
+                                                   FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <Button x:Name="FileEncryptionGeneratePasswordButton"
+                                                Grid.Column="1" Content="GENERATE"
+                                                Visibility="Collapsed"
+                                                Style="{StaticResource SecondaryButton}"
+                                                MinWidth="92" Height="29" Padding="10,4"
+                                                FontSize="9"
+                                                Click="FileEncryptionGeneratePassword_Click"/>
+                                    </Grid>
                                     <PasswordBox x:Name="FileEncryptionPasswordBox"
                                                  ToolTip="Enter the password for this file operation"
                                                  PasswordChanged="FileEncryptionPassword_Changed"/>
@@ -1309,21 +1334,52 @@
                                             </Grid>
                                         </Border>
 
-                                        <Button x:Name="AppLockSettingsButton"
-                                                Grid.Column="1"
-                                                Content="SET MASTER PASSWORD"
-                                                Click="AppLockSettingsButton_Click"
-                                                Background="{DynamicResource AccentBrush}"
-                                                Foreground="{DynamicResource ChromeBadgeForeground}"
-                                                BorderBrush="{DynamicResource AccentBrush}"
-                                                BorderThickness="1"
-                                                Padding="14,10"
-                                                MinHeight="44"
-                                                MinWidth="184"
-                                                FontSize="10"
-                                                FontWeight="Bold"
-                                                Cursor="Hand"
-                                                VerticalAlignment="Stretch"/>
+                                        <StackPanel x:Name="AppLockActionsPanel"
+                                                    Grid.Column="1"
+                                                    VerticalAlignment="Center">
+                                            <Button x:Name="AppLockSettingsButton"
+                                                    Content="SET MASTER PASSWORD"
+                                                    Click="AppLockSettingsButton_Click"
+                                                    Background="{DynamicResource AccentBrush}"
+                                                    Foreground="{DynamicResource ChromeBadgeForeground}"
+                                                    BorderBrush="{DynamicResource AccentBrush}"
+                                                    BorderThickness="1"
+                                                    Padding="14,10"
+                                                    MinHeight="44"
+                                                    MinWidth="184"
+                                                    FontSize="10"
+                                                    FontWeight="Bold"
+                                                    Cursor="Hand"/>
+                                            <Button x:Name="ChangeAppLockSettingsButton"
+                                                    Content="CHANGE MASTER PASSWORD"
+                                                    Visibility="Collapsed"
+                                                    Click="ChangeAppLockSettingsButton_Click"
+                                                    Background="{DynamicResource CardRaised}"
+                                                    Foreground="{DynamicResource TextPrimary}"
+                                                    BorderBrush="{DynamicResource LineBrush}"
+                                                    BorderThickness="1"
+                                                    Padding="14,9"
+                                                    MinHeight="42"
+                                                    MinWidth="184"
+                                                    FontSize="9"
+                                                    FontWeight="Bold"
+                                                    Cursor="Hand"
+                                                    Margin="0,0,0,7"/>
+                                            <Button x:Name="RemoveAppLockSettingsButton"
+                                                    Content="REMOVE MASTER PASSWORD"
+                                                    Visibility="Collapsed"
+                                                    Click="RemoveAppLockSettingsButton_Click"
+                                                    Background="{DynamicResource CardRaised}"
+                                                    Foreground="{DynamicResource WarningBrush}"
+                                                    BorderBrush="{DynamicResource WarningBrush}"
+                                                    BorderThickness="1"
+                                                    Padding="14,9"
+                                                    MinHeight="42"
+                                                    MinWidth="184"
+                                                    FontSize="9"
+                                                    FontWeight="Bold"
+                                                    Cursor="Hand"/>
+                                        </StackPanel>
                                     </Grid>
                                 </Grid>
                             </Border>

@@ -612,6 +612,8 @@ public partial class MainWindow : Window
 
         FileEncryptionConfirmPasswordPanel.Visibility =
             _fileEncryptionIsEncrypt ? Visibility.Visible : Visibility.Collapsed;
+        FileEncryptionGeneratePasswordButton.Visibility =
+            _fileEncryptionIsEncrypt ? Visibility.Visible : Visibility.Collapsed;
         FileEncryptionPasswordLabel.Text =
             _fileEncryptionIsEncrypt ? "ENCRYPTION PASSWORD" : "DECRYPTION PASSWORD";
         FileEncryptionStartButton.Content =
@@ -627,6 +629,34 @@ public partial class MainWindow : Window
         FileEncryptionPasswordBox.Clear();
         FileEncryptionConfirmPasswordBox.Clear();
         FileEncryptionPasswordStrengthText.Text = "Password strength: not set";
+    }
+
+    private string? RequestGeneratedPassword()
+    {
+        var generator = new PasswordGeneratorWindow
+        {
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+
+        return generator.ShowDialog() == true
+            ? generator.GeneratedPassword
+            : null;
+    }
+
+    private void FileEncryptionGeneratePassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (_fileEncryptionInProgress || !_fileEncryptionIsEncrypt)
+            return;
+
+        string? password = RequestGeneratedPassword();
+        if (password is null)
+            return;
+
+        FileEncryptionPasswordBox.Password = password;
+        FileEncryptionConfirmPasswordBox.Password = password;
+        FileEncryptionPasswordStrengthText.Text = PasswordTools.Describe(password);
+        SetTransformStatus("A secure file-encryption password was generated and entered in both fields.");
     }
 
     private void FileEncryptionPassword_Changed(object sender, RoutedEventArgs e)
@@ -886,6 +916,7 @@ public partial class MainWindow : Window
         FileEncryptionBrowseOutputButton.IsEnabled = !isBusy;
         FileEncryptionPasswordBox.IsEnabled = !isBusy;
         FileEncryptionConfirmPasswordBox.IsEnabled = !isBusy;
+        FileEncryptionGeneratePasswordButton.IsEnabled = !isBusy;
         FileEncryptionCancelButton.Visibility = isBusy ? Visibility.Visible : Visibility.Collapsed;
         FileEncryptionCancelButton.IsEnabled = isBusy;
     }
@@ -923,6 +954,21 @@ public partial class MainWindow : Window
     private void ProtectPassword_Changed(object sender, RoutedEventArgs e)
     {
         PasswordStrengthText.Text = PasswordTools.Describe(ProtectPassword.Password);
+    }
+
+    private void ProtectFileGeneratePassword_Click(object sender, RoutedEventArgs e)
+    {
+        if (_protectionRequestInProgress)
+            return;
+
+        string? password = RequestGeneratedPassword();
+        if (password is null)
+            return;
+
+        ProtectPassword.Password = password;
+        ConfirmProtectPassword.Password = password;
+        ProtectPassword_Changed(this, new RoutedEventArgs());
+        ProtectResultText.Text = "A secure password was generated and entered in both fields.";
     }
 
     private void ProtectSelectedFile_Click(object sender, RoutedEventArgs e)
@@ -1203,8 +1249,7 @@ public partial class MainWindow : Window
         {
             var prompt = new AppLockWindow(
                 _appLockService,
-                isSetup: false,
-                isDarkTheme: _settings.IsDarkTheme)
+                AppLockWindowMode.Unlock)
             {
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner
@@ -1261,11 +1306,96 @@ public partial class MainWindow : Window
         AppLockSettingsButton.Visibility = enabled
             ? Visibility.Collapsed
             : Visibility.Visible;
+        ChangeAppLockSettingsButton.Visibility = enabled
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        RemoveAppLockSettingsButton.Visibility = enabled
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void AppLockSettingsButton_Click(object sender, RoutedEventArgs e)
     {
         OpenAppLockSetup();
+    }
+
+    private void ChangeAppLockSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_appLockService.HasPassword)
+        {
+            OpenAppLockSetup();
+            return;
+        }
+
+        try
+        {
+            var verify = new AppLockWindow(
+                _appLockService,
+                AppLockWindowMode.VerifyCurrent)
+            {
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+
+            if (verify.ShowDialog() != true || string.IsNullOrEmpty(verify.VerifiedPassword))
+                return;
+
+            var change = new AppLockWindow(
+                _appLockService,
+                AppLockWindowMode.Change,
+                verify.VerifiedPassword)
+            {
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+
+            if (change.ShowDialog() != true)
+                return;
+
+            _lastUserActivityUtc = DateTime.UtcNow;
+            RefreshAppLockSettingsUi();
+            SetStatus("Master password changed successfully.");
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "ChangeAppLockPassword");
+            ShowMessage(
+                "KEEPER could not change the master password. The existing password remains active.",
+                "Password was not changed");
+        }
+    }
+
+    private void RemoveAppLockSettingsButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_appLockService.HasPassword)
+            return;
+
+        try
+        {
+            var remove = new AppLockWindow(
+                _appLockService,
+                AppLockWindowMode.Remove)
+            {
+                Owner = this,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner
+            };
+
+            if (remove.ShowDialog() != true)
+                return;
+
+            _idleLockTimer.Stop();
+            _lastUserActivityUtc = DateTime.UtcNow;
+            RefreshAppLockSettingsUi();
+            ShowAppLockReminderIfNeeded();
+            SetStatus("Master password removed. Application locking is disabled.");
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "RemoveAppLockPassword");
+            ShowMessage(
+                "KEEPER could not remove the master password. The existing protection remains active.",
+                "Password was not removed");
+        }
     }
 
     private void AppLockReminderSetPassword_Click(object sender, RoutedEventArgs e)
@@ -1303,8 +1433,7 @@ public partial class MainWindow : Window
         {
             var setup = new AppLockWindow(
                 _appLockService,
-                isSetup: true,
-                isDarkTheme: _settings.IsDarkTheme)
+                AppLockWindowMode.Create)
             {
                 Owner = this,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner

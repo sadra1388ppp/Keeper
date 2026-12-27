@@ -24,6 +24,7 @@ public partial class AesPasswordDialog : Window
             DialogHeading.Text = "Set an encryption password";
             DialogDescription.Text = "Choose a password for this text. You will need the same password to decrypt it.";
             ConfirmPasswordPanel.Visibility = Visibility.Visible;
+            GeneratePasswordButton.Visibility = Visibility.Visible;
             ContinueButton.Content = "Encrypt text";
             Height = 450;
         }
@@ -67,6 +68,22 @@ public partial class AesPasswordDialog : Window
 
         e.Handled = true;
         Continue_Click(this, new RoutedEventArgs());
+    }
+
+    private void GeneratePassword_Click(object sender, RoutedEventArgs e)
+    {
+        var generator = new PasswordGeneratorWindow
+        {
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+
+        if (generator.ShowDialog() != true)
+            return;
+
+        PasswordInput.Password = generator.GeneratedPassword;
+        ConfirmPasswordInput.Password = generator.GeneratedPassword;
+        DialogErrorText.Visibility = Visibility.Collapsed;
     }
 
     private void Continue_Click(object sender, RoutedEventArgs e)

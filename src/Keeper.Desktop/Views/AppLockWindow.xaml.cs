@@ -6,23 +6,75 @@ using Keeper.Desktop.Services;
 
 namespace Keeper.Desktop.Views;
 
+public enum AppLockWindowMode
+{
+    Unlock,
+    Create,
+    VerifyCurrent,
+    Change,
+    Remove
+}
+
 public partial class AppLockWindow : Window
 {
     private readonly AppLockService _appLockService;
-    private readonly bool _isSetup;
+    private readonly AppLockWindowMode _mode;
+    private string _currentPassword;
 
-    public AppLockWindow(AppLockService appLockService, bool isSetup, bool isDarkTheme)
+    public string VerifiedPassword { get; private set; } = string.Empty;
+
+    public AppLockWindow(
+        AppLockService appLockService,
+        AppLockWindowMode mode,
+        string currentPassword = "")
     {
         _appLockService = appLockService;
-        _isSetup = isSetup;
+        _mode = mode;
+        _currentPassword = currentPassword;
         InitializeComponent();
 
-        if (_isSetup)
+        switch (_mode)
         {
-            HeadingText.Text = "Protect your workspace";
-            DescriptionText.Text = "Create a master password. KEEPER will be locked whenever it starts and after 30 seconds without keyboard or mouse activity.";
-            ConfirmPanel.Visibility = Visibility.Visible;
-            PrimaryButton.Content = "CREATE MASTER PASSWORD";
+            case AppLockWindowMode.Create:
+                HeadingText.Text = "Protect your workspace";
+                DescriptionText.Text = "Create a master password. KEEPER locks whenever it starts and after 30 seconds without keyboard or mouse activity.";
+                PasswordLabel.Text = "MASTER PASSWORD";
+                ConfirmPasswordLabel.Text = "CONFIRM MASTER PASSWORD";
+                ConfirmPanel.Visibility = Visibility.Visible;
+                GeneratePasswordButton.Visibility = Visibility.Visible;
+                PrimaryButton.Content = "CREATE MASTER PASSWORD";
+                break;
+
+            case AppLockWindowMode.VerifyCurrent:
+                HeadingText.Text = "Verify your current password";
+                DescriptionText.Text = "Enter your current master password before choosing a replacement.";
+                PasswordLabel.Text = "CURRENT MASTER PASSWORD";
+                PrimaryButton.Content = "CONTINUE";
+                break;
+
+            case AppLockWindowMode.Change:
+                HeadingText.Text = "Change master password";
+                DescriptionText.Text = "Choose a new master password. Your existing password will stop working after the change.";
+                PasswordLabel.Text = "NEW MASTER PASSWORD";
+                ConfirmPasswordLabel.Text = "CONFIRM NEW MASTER PASSWORD";
+                ConfirmPanel.Visibility = Visibility.Visible;
+                GeneratePasswordButton.Visibility = Visibility.Visible;
+                PrimaryButton.Content = "UPDATE MASTER PASSWORD";
+                break;
+
+            case AppLockWindowMode.Remove:
+                HeadingText.Text = "Remove master password";
+                DescriptionText.Text = "This disables password protection at startup and the 30-second automatic lock. Enter your current password to confirm.";
+                PasswordLabel.Text = "CURRENT MASTER PASSWORD";
+                PrimaryButton.Content = "REMOVE MASTER PASSWORD";
+                break;
+
+            default:
+                HeadingText.Text = "Welcome back";
+                DescriptionText.Text = "Enter your master password to unlock your KEEPER workspace.";
+                PasswordLabel.Text = "MASTER PASSWORD";
+                PrimaryButton.Content = "UNLOCK KEEPER";
+                break;
         }
     }
 
@@ -145,12 +197,55 @@ public partial class AppLockWindow : Window
         ConfirmPasswordVisibilityButton.ToolTip = "Show confirmation";
     }
 
+    private static void SetPasswordValue(
+        PasswordBox hiddenInput,
+        TextBox visibleInput,
+        string value)
+    {
+        if (visibleInput.Visibility == Visibility.Visible)
+            visibleInput.Text = value;
+        else
+            hiddenInput.Password = value;
+    }
+
+    private void GeneratePasswordButton_Click(object sender, RoutedEventArgs e)
+    {
+        var generator = new PasswordGeneratorWindow
+        {
+            Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+
+        if (generator.ShowDialog() != true)
+            return;
+
+        SetPasswordValue(PasswordInput, PasswordVisibleInput, generator.GeneratedPassword);
+        SetPasswordValue(ConfirmPasswordInput, ConfirmPasswordVisibleInput, generator.GeneratedPassword);
+
+        if (PasswordVisibleInput.Visibility != Visibility.Visible)
+        {
+            TogglePasswordVisibility(
+                PasswordInput, PasswordVisibleInput,
+                PasswordVisibilitySlash, PasswordVisibilityButton);
+        }
+
+        if (ConfirmPasswordVisibleInput.Visibility != Visibility.Visible)
+        {
+            TogglePasswordVisibility(
+                ConfirmPasswordInput, ConfirmPasswordVisibleInput,
+                ConfirmPasswordVisibilitySlash, ConfirmPasswordVisibilityButton);
+        }
+
+        ValidationText.Text = "A secure password was generated and entered in both fields.";
+        FocusPasswordInput();
+    }
+
     private void SubmitButton_Click(object sender, RoutedEventArgs e)
     {
         ValidationText.Text = string.Empty;
         string password = CurrentPassword;
 
-        if (_isSetup)
+        if (_mode is AppLockWindowMode.Create or AppLockWindowMode.Change)
         {
             try
             {
@@ -174,14 +269,60 @@ public partial class AppLockWindow : Window
 
             try
             {
-                _appLockService.SetPassword(password);
+                bool saved;
+                if (_mode == AppLockWindowMode.Create)
+                {
+                    _appLockService.SetPassword(password);
+                    saved = true;
+                }
+                else
+                {
+                    saved = _appLockService.ChangePassword(_currentPassword, password);
+                }
+
+                if (!saved)
+                {
+                    ValidationText.Text = "Your current master password is no longer valid. Close this window and start again.";
+                    ClearPasswordInputs();
+                    FocusPasswordInput();
+                    return;
+                }
+
+                _currentPassword = string.Empty;
                 ClearPasswordInputs();
                 DialogResult = true;
             }
             catch (Exception exception)
             {
-                KeeperDiagnostics.LogException(exception, "CreateAppLockPassword");
+                KeeperDiagnostics.LogException(
+                    exception,
+                    _mode == AppLockWindowMode.Create ? "CreateAppLockPassword" : "ChangeAppLockPassword");
                 ValidationText.Text = "The master password could not be saved. Check KEEPER's local data folder and try again.";
+                FocusPasswordInput();
+            }
+
+            return;
+        }
+
+        if (_mode == AppLockWindowMode.Remove)
+        {
+            try
+            {
+                if (!_appLockService.RemovePassword(password))
+                {
+                    ValidationText.Text = "Incorrect password. Please try again.";
+                    ClearPasswordInputs();
+                    FocusPasswordInput();
+                    return;
+                }
+
+                ClearPasswordInputs();
+                DialogResult = true;
+            }
+            catch (Exception exception)
+            {
+                KeeperDiagnostics.LogException(exception, "RemoveAppLockPassword");
+                ValidationText.Text = "The master password could not be removed safely. No changes were made.";
                 FocusPasswordInput();
             }
 
@@ -192,6 +333,9 @@ public partial class AppLockWindow : Window
         {
             if (_appLockService.VerifyPassword(password))
             {
+                if (_mode == AppLockWindowMode.VerifyCurrent)
+                    VerifiedPassword = password;
+
                 ClearPasswordInputs();
                 DialogResult = true;
                 return;
@@ -211,6 +355,8 @@ public partial class AppLockWindow : Window
 
     private void ExitButton_Click(object sender, RoutedEventArgs e)
     {
+        _currentPassword = string.Empty;
+        ClearPasswordInputs();
         DialogResult = false;
     }
 }

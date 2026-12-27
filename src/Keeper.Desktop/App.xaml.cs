@@ -53,7 +53,6 @@ public partial class App : Application
         try
         {
             appLockService = new AppLockService();
-            var settings = new LocalDataStore().LoadSettings();
 
             // Application authentication runs before every KEEPER entry point,
             // including opening a protected .KEEPER file through Explorer.
@@ -61,8 +60,7 @@ public partial class App : Application
             {
                 var passwordPrompt = new AppLockWindow(
                     appLockService,
-                    isSetup: false,
-                    isDarkTheme: settings.IsDarkTheme);
+                    AppLockWindowMode.Unlock);
 
                 if (passwordPrompt.ShowDialog() != true)
                 {

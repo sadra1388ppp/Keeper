@@ -47,6 +47,56 @@ public sealed class AppLockServiceTests
     }
 
     [Fact]
+    public void ChangePassword_RequiresCurrentPasswordAndPersistsReplacement()
+    {
+        using var directory = new TemporaryDirectory();
+        var service = new AppLockService(directory.Path);
+        service.SetPassword("Original-master-password-42");
+
+        Assert.False(service.ChangePassword("incorrect-current-password", "Replacement-password-73"));
+        Assert.True(service.VerifyPassword("Original-master-password-42"));
+
+        Assert.True(service.ChangePassword(
+            "Original-master-password-42",
+            "Replacement-password-73"));
+
+        Assert.False(service.VerifyPassword("Original-master-password-42"));
+        Assert.True(service.VerifyPassword("Replacement-password-73"));
+        Assert.True(new AppLockService(directory.Path).VerifyPassword("Replacement-password-73"));
+    }
+
+    [Fact]
+    public void RemovePassword_RequiresCurrentPasswordAndRestoresSetupReminder()
+    {
+        using var directory = new TemporaryDirectory();
+        var service = new AppLockService(directory.Path);
+        service.SetPassword("Original-master-password-42");
+
+        Assert.False(service.RemovePassword("incorrect-current-password"));
+        Assert.True(service.HasPassword);
+
+        Assert.True(service.RemovePassword("Original-master-password-42"));
+        Assert.False(service.HasPassword);
+        Assert.False(service.HasDismissedReminder);
+
+        var reopened = new AppLockService(directory.Path);
+        Assert.False(reopened.HasPassword);
+        Assert.False(reopened.HasDismissedReminder);
+    }
+
+    [Fact]
+    public void SetPassword_CannotSilentlyReplaceAnExistingMasterPassword()
+    {
+        using var directory = new TemporaryDirectory();
+        var service = new AppLockService(directory.Path);
+        service.SetPassword("Original-master-password-42");
+
+        Assert.Throws<InvalidOperationException>(() =>
+            service.SetPassword("Replacement-password-73"));
+        Assert.True(service.VerifyPassword("Original-master-password-42"));
+    }
+
+    [Fact]
     public void ReminderDismissal_IsPersistedAcrossInstances()
     {
         using var directory = new TemporaryDirectory();
