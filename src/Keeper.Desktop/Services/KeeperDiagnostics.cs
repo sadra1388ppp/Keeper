@@ -14,7 +14,7 @@ public static class KeeperDiagnostics
             var logPath = Path.Combine(directory, "application-errors.log");
             var entry =
                 "============================================================" + Environment.NewLine +
-                DateTimeOffset.Now.ToString("O") + " | " + context + Environment.NewLine +
+                TehranTime.NowOffset.ToString("O") + " | " + context + Environment.NewLine +
                 exception + Environment.NewLine;
 
             lock (Sync)
