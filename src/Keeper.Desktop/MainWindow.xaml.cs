@@ -240,7 +240,6 @@ public partial class MainWindow : Window
         ApplyResponsiveLayout();
         RefreshDashboardSystemStatus();
         _dashboardRefreshTimer.Start();
-        TehranTime.StartBackgroundSynchronization();
         _lastUserActivityUtc = DateTime.UtcNow;
         InputManager.Current.PreProcessInput += Application_PreProcessInput;
         RefreshAppLockSettingsUi();
