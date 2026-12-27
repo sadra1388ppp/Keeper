@@ -1665,7 +1665,7 @@ public partial class MainWindow : Window
         {
             var history = _dataStore.AppendHistory(new ActivityEntry
             {
-                Timestamp = DateTime.Now,
+                Timestamp = TehranTime.Now,
                 Operation = operation,
                 FileName = fileName,
                 Status = status
@@ -1713,7 +1713,7 @@ public partial class MainWindow : Window
 
     private void RefreshDashboardSystemStatus()
     {
-        var now = DateTime.Now;
+        var now = TehranTime.Now;
         DashboardDigitalClockText.Text = now.ToString("HH:mm:ss");
         DashboardClockDateText.Text = now.ToString("ddd, dd MMM yyyy").ToUpperInvariant();
 
