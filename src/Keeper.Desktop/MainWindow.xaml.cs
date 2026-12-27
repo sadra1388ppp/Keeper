@@ -1685,7 +1685,7 @@ public partial class MainWindow : Window
     {
         _history.Clear();
         foreach (var item in history.Where(IsFileAccessEvent)
-                     .OrderByDescending(entry => entry.Timestamp)
+                     .OrderByDescending(entry => entry.TimestampUtc)
                      .Take(250))
         {
             _history.Add(item);
@@ -1945,7 +1945,7 @@ public partial class MainWindow : Window
         DashboardActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ProtectedFilesEmptyState.Visibility = protectedCount == 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        var latest = _history.OrderByDescending(entry => entry.Timestamp).FirstOrDefault();
+        var latest = _history.OrderByDescending(entry => entry.TimestampUtc).FirstOrDefault();
         DashboardLatestEventStatusText.Text = latest is null
             ? "No activity"
             : latest.Status;
