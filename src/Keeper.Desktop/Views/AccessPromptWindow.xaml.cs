@@ -94,7 +94,16 @@ public partial class AccessPromptWindow : Window
             if (!File.Exists(applicationFilePath))
                 throw new FileNotFoundException("The original file link could not be found.", applicationFilePath);
 
-            DefaultApplicationLauncher.Open(_record.DefaultApplicationPath, applicationFilePath);
+            var originalExtension = string.IsNullOrWhiteSpace(_record.OriginalExtension)
+                ? Path.GetExtension(_record.OriginalFilePath)
+                : _record.OriginalExtension;
+            var applicationPath = DefaultApplicationLauncher.ShouldUseWindowsDefault(originalExtension)
+                ? DefaultApplicationLauncher.ShellDefaultApplication
+                : _record.DefaultApplicationPath;
+
+            // Existing records may contain an old, explicitly saved PDF viewer.
+            // ShellExecute resolves the current .pdf association instead.
+            DefaultApplicationLauncher.Open(applicationPath, applicationFilePath);
             SaveAccessEvent("Access granted", "Completed");
             Close();
         }
