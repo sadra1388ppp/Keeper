@@ -963,22 +963,30 @@ public partial class MainWindow : Window
 
             var originalExtension = Path.GetExtension(filePath);
 
-            var defaultApplication = _protectionStore.GetDefaultApplicationForExtension(originalExtension);
+            // Executables are launched directly through the Windows shell. For file
+            // types handled by packaged apps (for example Photos), the shell can also
+            // resolve the user's default even when no desktop executable path exists.
+            var defaultApplication = string.Equals(
+                originalExtension,
+                ".exe",
+                StringComparison.OrdinalIgnoreCase)
+                ? DefaultApplicationLauncher.ShellDefaultApplication
+                : _protectionStore.GetDefaultApplicationForExtension(originalExtension);
 
             // This Windows shell lookup must stay inside the exception boundary:
             // a native association failure must not terminate the WPF process.
             if (string.IsNullOrWhiteSpace(defaultApplication))
                 defaultApplication = WindowsFileAssociation.GetDefaultApplication(originalExtension);
 
-            if (string.IsNullOrWhiteSpace(defaultApplication) || !File.Exists(defaultApplication))
+            if (string.IsNullOrWhiteSpace(defaultApplication) ||
+                (!DefaultApplicationLauncher.IsShellDefaultApplication(defaultApplication) &&
+                 !File.Exists(defaultApplication)))
             {
-                ShowMessage(
-                    "KEEPER could not identify a desktop application currently associated with this file type. Set a default app for this extension in Windows, then try again.",
-                    "Default application not found");
-                return;
+                defaultApplication = DefaultApplicationLauncher.ShellDefaultApplication;
             }
 
-            if (WindowsFileAssociation.IsCurrentExecutable(defaultApplication))
+            if (!DefaultApplicationLauncher.IsShellDefaultApplication(defaultApplication) &&
+                WindowsFileAssociation.IsCurrentExecutable(defaultApplication))
             {
                 ShowMessage(
                     "Windows currently routes this extension to KEEPER, but no original application was saved for it. Temporarily set Word, Excel, your PDF reader, or the correct app as the Windows default for this extension, then try again.",

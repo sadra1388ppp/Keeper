@@ -144,8 +144,14 @@ public sealed class FileProtectionStore
         string defaultApplicationPath)
     {
         PasswordTools.ValidateNewPassword(password);
-        if (string.IsNullOrWhiteSpace(defaultApplicationPath) || !File.Exists(defaultApplicationPath))
-            throw new ArgumentException("The current default application could not be located.", nameof(defaultApplicationPath));
+        bool useShellDefault = DefaultApplicationLauncher.IsShellDefaultApplication(defaultApplicationPath);
+        if (!useShellDefault &&
+            (string.IsNullOrWhiteSpace(defaultApplicationPath) || !File.Exists(defaultApplicationPath)))
+        {
+            throw new ArgumentException(
+                "The current default application could not be located.",
+                nameof(defaultApplicationPath));
+        }
 
         var originalPath = NormalizePath(filePath);
         var fileInfo = new FileInfo(originalPath);
@@ -191,9 +197,17 @@ public sealed class FileProtectionStore
                 throw new InvalidOperationException("This file is already registered with KEEPER.");
             }
 
-            var normalizedApplicationPath = Path.GetFullPath(defaultApplicationPath);
+            var normalizedApplicationPath = useShellDefault
+                ? DefaultApplicationLauncher.ShellDefaultApplication
+                : Path.GetFullPath(defaultApplicationPath);
+
+            // Preserve a previously saved desktop app only while it still exists.
+            // Old stale entries must not override the shell fallback for packaged
+            // Windows apps or extensions such as .exe.
             if (database.DefaultApplications.TryGetValue(originalExtension, out var previousApplication) &&
-                !string.IsNullOrWhiteSpace(previousApplication))
+                !string.IsNullOrWhiteSpace(previousApplication) &&
+                (DefaultApplicationLauncher.IsShellDefaultApplication(previousApplication) ||
+                 File.Exists(previousApplication)))
             {
                 normalizedApplicationPath = previousApplication;
             }

@@ -447,6 +447,67 @@ public sealed class FileProtectionStoreTests : IDisposable
         Assert.Equal("protected content", File.ReadAllText(record.FilePath));
     }
 
+    [Theory]
+    [InlineData(".png")]
+    [InlineData(".exe")]
+    public void Protect_SupportsFilesWithoutAResolvedDesktopApplication(string extension)
+    {
+        var filePath = Path.Combine(_root, "shell-default" + extension);
+        var originalBytes = new byte[] { 0, 1, 2, 3, 10, 20, 30, 255 };
+        File.WriteAllBytes(filePath, originalBytes);
+
+        var store = new FileProtectionStore(Path.Combine(_root, "shell-default-policy"));
+        var record = store.Protect(
+            filePath,
+            "Shell default password!23",
+            DefaultApplicationLauncher.ShellDefaultApplication);
+
+        Assert.Equal(DefaultApplicationLauncher.ShellDefaultApplication, record.DefaultApplicationPath);
+        Assert.Equal(DefaultApplicationLauncher.ShellDefaultApplication,
+            store.GetDefaultApplicationForExtension(extension));
+        Assert.False(File.Exists(filePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(record.FilePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(record.OpenFilePath));
+        Assert.True(store.Verify(record, "Shell default password!23"));
+
+        Assert.True(store.Remove(record.FilePath));
+        Assert.True(File.Exists(filePath));
+        Assert.Equal(originalBytes, File.ReadAllBytes(filePath));
+        Assert.False(File.Exists(record.FilePath));
+    }
+
+    [Fact]
+    public void Protect_ReplacesAStaleSavedApplicationWithTheShellDefault()
+    {
+        var firstPath = Path.Combine(_root, "first.png");
+        var secondPath = Path.Combine(_root, "second.png");
+        File.WriteAllText(firstPath, "first image");
+        File.WriteAllText(secondPath, "second image");
+
+        var policyPath = Path.Combine(_root, "stale-application-policy");
+        var store = new FileProtectionStore(policyPath);
+        var firstRecord = store.Protect(
+            firstPath,
+            "First saved app password!23",
+            _fakeApplicationPath);
+
+        File.Delete(_fakeApplicationPath);
+
+        var secondRecord = store.Protect(
+            secondPath,
+            "Second saved app password!23",
+            DefaultApplicationLauncher.ShellDefaultApplication);
+
+        Assert.Equal(DefaultApplicationLauncher.ShellDefaultApplication, secondRecord.DefaultApplicationPath);
+        Assert.Equal(DefaultApplicationLauncher.ShellDefaultApplication,
+            store.GetDefaultApplicationForExtension(".png"));
+
+        Assert.True(store.Remove(firstRecord.FilePath));
+        Assert.True(store.Remove(secondRecord.FilePath));
+        Assert.Equal("first image", File.ReadAllText(firstPath));
+        Assert.Equal("second image", File.ReadAllText(secondPath));
+    }
+
     public void Dispose()
     {
         try
