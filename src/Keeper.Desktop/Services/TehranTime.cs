@@ -78,8 +78,8 @@ public static class TehranTime
         {
             while (true)
             {
-                await SynchronizeFromNetworkAsync().ConfigureAwait(false);
                 await Task.Delay(TimeSpan.FromMinutes(20)).ConfigureAwait(false);
+                await SynchronizeFromNetworkAsync().ConfigureAwait(false);
             }
         });
     }
