@@ -17,6 +17,12 @@ public sealed class TehranTimeTests
     }
 
     [Fact]
+    public void UtcNow_ReturnsUtcKind()
+    {
+        Assert.Equal(DateTimeKind.Utc, TehranTime.UtcNow.Kind);
+    }
+
+    [Fact]
     public void NowOffset_ReportsTehranUtcOffset()
     {
         Assert.Equal(TimeSpan.FromHours(3.5), TehranTime.NowOffset.Offset);
