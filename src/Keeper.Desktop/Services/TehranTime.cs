@@ -234,10 +234,6 @@ public static class TehranTime
         {
             return null;
         }
-        catch (System.Net.Sockets.SocketException)
-        {
-            return null;
-        }
         catch (Exception)
         {
             // A failed time server must not prevent KEEPER from starting.
