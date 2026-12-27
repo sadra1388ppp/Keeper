@@ -1502,19 +1502,11 @@ public partial class MainWindow : Window
         ProtectedFilesCountText.Text = protectedCount.ToString();
         AccessEventsCountText.Text = _history.Count.ToString();
         ActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DashboardActivityGrid.ItemsSource = _history.Take(5).ToList();
+        DashboardActivityGrid.ItemsSource = _history.Take(3).ToList();
         DashboardActivityEmptyState.Visibility = _history.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ProtectedFilesEmptyState.Visibility = protectedCount == 0 ? Visibility.Visible : Visibility.Collapsed;
 
         var latest = _history.OrderByDescending(entry => entry.Timestamp).FirstOrDefault();
-        LatestActivityText.Text = latest is null
-            ? "No file-access events yet"
-            : latest.Operation + " / " + latest.FileName;
-
-        LatestActivityDetailsText.Text = latest is null
-            ? "No events have been recorded."
-            : latest.TimestampText + "  /  " + latest.Status;
-
         DashboardLatestEventStatusText.Text = latest is null
             ? "No activity"
             : latest.Status;

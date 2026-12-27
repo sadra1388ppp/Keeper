@@ -176,6 +176,17 @@
                                        Foreground="{DynamicResource AccentBrush}"/>
                             <TextBlock x:Name="DashboardClockDateText" Text="MON, 01 JAN 2026"
                                        FontSize="7" Foreground="{DynamicResource TextMuted}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                <Ellipse x:Name="DashboardSystemStatusIndicator"
+                                         Width="6" Height="6"
+                                         Fill="{DynamicResource SuccessBrush}"
+                                         VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                <TextBlock x:Name="DashboardSystemHealthStatusText"
+                                           Text="SYSTEM ONLINE" FontSize="7"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource SuccessBrush}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
                         </StackPanel>
                         <Grid Grid.Column="1" Width="40" Height="40" VerticalAlignment="Center">
                             <Ellipse Fill="{DynamicResource InputBackground}"
@@ -225,8 +236,8 @@
                 <TabItem>
                     <Grid Margin="0,4,0,2" ClipToBounds="True">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="176"/>
-                            <RowDefinition Height="76"/>
+                            <RowDefinition Height="192"/>
+                            <RowDefinition Height="72"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
@@ -242,208 +253,201 @@
                                 </Grid.RowDefinitions>
                                 <Border Grid.Row="0" Background="{DynamicResource AccentBrush}"/>
                                 <Grid Grid.Row="1" Margin="11,8,11,8">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="178"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="34"/>
+                                    </Grid.RowDefinitions>
 
-                                    <Grid Grid.Column="0" Margin="0,0,9,0">
-                                        <StackPanel VerticalAlignment="Top" Margin="2,2,0,0">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse x:Name="DashboardSystemStatusIndicator"
-                                                         Width="7" Height="7"
-                                                         Fill="{DynamicResource SuccessBrush}"
-                                                         VerticalAlignment="Center" Margin="0,0,7,0"/>
-                                                <TextBlock Text="LIVE SYSTEM TELEMETRY"
-                                                           FontSize="8" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource AccentBrush}"/>
-                                            </StackPanel>
-                                            <TextBlock Text="System Health" FontSize="18"
-                                                       FontWeight="Bold"
-                                                       Foreground="{DynamicResource TextPrimary}"
-                                                       Margin="0,9,0,0"/>
-                                            <TextBlock x:Name="DashboardSystemHealthStatusText"
-                                                       Text="SYSTEM ONLINE" FontSize="8"
-                                                       FontWeight="Bold"
-                                                       Foreground="{DynamicResource SuccessBrush}"
-                                                       Margin="0,2,0,0"/>
-                                        </StackPanel>
+                                    <Grid Grid.Row="0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
 
-                                        <Border VerticalAlignment="Bottom"
-                                                Background="{DynamicResource InputBackground}"
+                                        <!-- CPU -->
+                                        <Border Grid.Column="0" CornerRadius="8"
+                                                Background="{DynamicResource CardRaised}"
                                                 BorderBrush="{DynamicResource LineBrush}"
-                                                BorderThickness="1" CornerRadius="8"
-                                                Padding="9,7" Margin="0,0,0,1">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="28"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Border Width="25" Height="27" CornerRadius="6"
+                                                BorderThickness="1" Margin="0,0,7,0"
+                                                Padding="10,7">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="PROCESSOR" FontSize="8"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"/>
+                                                <Grid Height="36" Margin="0,4,0,1"
+                                                      ClipToBounds="True">
+                                                    <Rectangle Height="1"
+                                                               Fill="{DynamicResource LineBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                    <Path x:Name="DashboardCpuSparklineFill"
+                                                          Stretch="Fill"
+                                                          Fill="{DynamicResource AccentSoftBrush}"
+                                                          Opacity="0.55" StrokeThickness="0"
+                                                          Data="M 0,34 L 100,34 Z"/>
+                                                    <Path x:Name="DashboardCpuSparklineGlow"
+                                                          Stretch="Fill"
+                                                          Stroke="{DynamicResource AccentBrush}"
+                                                          StrokeThickness="4" Opacity="0.18"
+                                                          Data="M 0,17 L 100,17"/>
+                                                    <Path x:Name="DashboardCpuSparkline"
+                                                          Stretch="Fill"
+                                                          Stroke="{DynamicResource AccentBrush}"
+                                                          StrokeThickness="1.8"
+                                                          StrokeLineJoin="Round"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          Data="M 0,17 L 100,17"/>
+                                                </Grid>
+                                                <TextBlock x:Name="DashboardCpuValueText" Text="--%"
+                                                           FontSize="23" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,1,0,0"/>
+                                                <TextBlock x:Name="DashboardCpuDetailText"
+                                                           Text="Sampling processor activity…"
+                                                           FontSize="7" Foreground="{DynamicResource TextMuted}"
+                                                           Margin="0,1,0,0"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- MEMORY -->
+                                        <Border Grid.Column="1" CornerRadius="8"
+                                                Background="{DynamicResource CardRaised}"
+                                                BorderBrush="{DynamicResource LineBrush}"
+                                                BorderThickness="1" Margin="0,0,7,0"
+                                                Padding="10,7">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="MEMORY / RAM" FontSize="8"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"/>
+                                                <Grid Height="36" Margin="0,4,0,1"
+                                                      ClipToBounds="True">
+                                                    <Rectangle Height="1"
+                                                               Fill="{DynamicResource LineBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                    <Path x:Name="DashboardMemorySparklineFill"
+                                                          Stretch="Fill"
+                                                          Fill="{DynamicResource AccentSoftBrush}"
+                                                          Opacity="0.55" StrokeThickness="0"
+                                                          Data="M 0,34 L 100,34 Z"/>
+                                                    <Path x:Name="DashboardMemorySparklineGlow"
+                                                          Stretch="Fill"
+                                                          Stroke="{DynamicResource AccentBrush}"
+                                                          StrokeThickness="4" Opacity="0.18"
+                                                          Data="M 0,17 L 100,17"/>
+                                                    <Path x:Name="DashboardMemorySparkline"
+                                                          Stretch="Fill"
+                                                          Stroke="{DynamicResource AccentBrush}"
+                                                          StrokeThickness="1.8"
+                                                          StrokeLineJoin="Round"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          Data="M 0,17 L 100,17"/>
+                                                </Grid>
+                                                <TextBlock x:Name="DashboardMemoryValueText" Text="--%"
+                                                           FontSize="23" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,1,0,0"/>
+                                                <TextBlock x:Name="DashboardMemoryDetailText"
+                                                           Text="Reading physical memory…"
+                                                           FontSize="7" Foreground="{DynamicResource TextMuted}"
+                                                           Margin="0,1,0,0"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- SYSTEM DRIVE -->
+                                        <Border Grid.Column="2" CornerRadius="8"
+                                                Background="{DynamicResource CardRaised}"
+                                                BorderBrush="{DynamicResource LineBrush}"
+                                                BorderThickness="1" Padding="10,7">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="SYSTEM DRIVE" FontSize="8"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentBrush}"/>
+                                                <Grid Height="36" Margin="0,4,0,1"
+                                                      ClipToBounds="True">
+                                                    <Rectangle Height="1"
+                                                               Fill="{DynamicResource LineBrush}"
+                                                               VerticalAlignment="Center"/>
+                                                    <Path x:Name="DashboardDiskSparklineFill"
+                                                          Stretch="Fill"
+                                                          Fill="{DynamicResource AccentSoftBrush}"
+                                                          Opacity="0.55" StrokeThickness="0"
+                                                          Data="M 0,34 L 100,34 Z"/>
+                                                    <Path x:Name="DashboardDiskSparklineGlow"
+                                                          Stretch="Fill"
+                                                          Stroke="{DynamicResource AccentBrush}"
+                                                          StrokeThickness="4" Opacity="0.18"
+                                                          Data="M 0,17 L 100,17"/>
+                                                    <Path x:Name="DashboardDiskSparkline"
+                                                          Stretch="Fill"
+                                                          Stroke="{DynamicResource AccentBrush}"
+                                                          StrokeThickness="1.8"
+                                                          StrokeLineJoin="Round"
+                                                          StrokeStartLineCap="Round"
+                                                          StrokeEndLineCap="Round"
+                                                          Data="M 0,17 L 100,17"/>
+                                                </Grid>
+                                                <TextBlock x:Name="DashboardDiskValueText" Text="--%"
+                                                           FontSize="23" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           Margin="0,1,0,0"/>
+                                                <TextBlock x:Name="DashboardDiskDetailText"
+                                                           Text="Reading system drive…"
+                                                           FontSize="7" Foreground="{DynamicResource TextMuted}"
+                                                           Margin="0,1,0,0"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+
+                                    <!-- SYSTEM UPTIME -->
+                                    <Border Grid.Row="1" Margin="0,7,0,0"
+                                            Background="{DynamicResource InputBackground}"
+                                            BorderBrush="{DynamicResource LineBrush}"
+                                            BorderThickness="1" CornerRadius="8"
+                                            Padding="10,4">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Orientation="Horizontal"
+                                                        VerticalAlignment="Center">
+                                                <Border Width="23" Height="23" CornerRadius="6"
                                                         Background="{DynamicResource AccentSoftBrush}"
                                                         BorderBrush="{DynamicResource LineBrush}"
-                                                        BorderThickness="1"
-                                                        VerticalAlignment="Center">
-                                                    <TextBlock Text="◷" FontSize="17"
+                                                        BorderThickness="1">
+                                                    <TextBlock Text="◷" FontSize="15"
                                                                Foreground="{DynamicResource AccentBrush}"
                                                                HorizontalAlignment="Center"
                                                                VerticalAlignment="Center"/>
                                                 </Border>
-                                                <StackPanel Grid.Column="1" Margin="7,0,0,0"
-                                                            VerticalAlignment="Center">
-                                                    <TextBlock Text="SYSTEM UPTIME" FontSize="7"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextMuted}"/>
-                                                    <TextBlock x:Name="SystemUptimeValueText" Text="--"
-                                                               FontFamily="Consolas" FontSize="16"
-                                                               FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource AccentBrush}"
-                                                               Margin="0,2,0,0"/>
-                                                    <TextBlock x:Name="SystemUptimeDetailText"
-                                                               Text="Since last boot" FontSize="7"
-                                                               Foreground="{DynamicResource TextMuted}"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                    </Grid>
-
-                                    <!-- CPU -->
-                                    <Border Grid.Column="1" CornerRadius="8"
-                                            Background="{DynamicResource CardRaised}"
-                                            BorderBrush="{DynamicResource LineBrush}"
-                                            BorderThickness="1" Margin="0,0,7,0"
-                                            Padding="10,8">
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="PROCESSOR" FontSize="8"
+                                                <TextBlock Text="SYSTEM UPTIME"
+                                                           FontSize="8" FontWeight="Bold"
+                                                           Foreground="{DynamicResource TextMuted}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="8,0,0,0"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       x:Name="SystemUptimeDetailText"
+                                                       Text="Since last boot"
+                                                       FontSize="8"
+                                                       Foreground="{DynamicResource TextMuted}"
+                                                       VerticalAlignment="Center"
+                                                       Margin="12,0,0,0"/>
+                                            <TextBlock Grid.Column="2"
+                                                       x:Name="SystemUptimeValueText"
+                                                       Text="--"
+                                                       FontFamily="Consolas"
+                                                       FontSize="15"
                                                        FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource AccentBrush}"/>
-                                            <Grid Height="42" Margin="0,5,0,1"
-                                                  ClipToBounds="True">
-                                                <Rectangle Height="1"
-                                                           Fill="{DynamicResource LineBrush}"
-                                                           VerticalAlignment="Center"/>
-                                                <Path x:Name="DashboardCpuSparklineFill"
-                                                      Stretch="Fill"
-                                                      Fill="{DynamicResource AccentSoftBrush}"
-                                                      Opacity="0.55" StrokeThickness="0"
-                                                      Data="M 0,34 L 100,34 Z"/>
-                                                <Path x:Name="DashboardCpuSparklineGlow"
-                                                      Stretch="Fill"
-                                                      Stroke="{DynamicResource AccentBrush}"
-                                                      StrokeThickness="4" Opacity="0.18"
-                                                      Data="M 0,17 L 100,17"/>
-                                                <Path x:Name="DashboardCpuSparkline"
-                                                      Stretch="Fill"
-                                                      Stroke="{DynamicResource AccentBrush}"
-                                                      StrokeThickness="1.8"
-                                                      StrokeLineJoin="Round"
-                                                      StrokeStartLineCap="Round"
-                                                      StrokeEndLineCap="Round"
-                                                      Data="M 0,17 L 100,17"/>
-                                            </Grid>
-                                            <TextBlock x:Name="DashboardCpuValueText" Text="--%"
-                                                       FontSize="24" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimary}"
-                                                       Margin="0,1,0,0"/>
-                                            <TextBlock x:Name="DashboardCpuDetailText"
-                                                       Text="Sampling processor activity…"
-                                                       FontSize="7" Foreground="{DynamicResource TextMuted}"
-                                                       Margin="0,2,0,0"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- MEMORY -->
-                                    <Border Grid.Column="2" CornerRadius="8"
-                                            Background="{DynamicResource CardRaised}"
-                                            BorderBrush="{DynamicResource LineBrush}"
-                                            BorderThickness="1" Margin="0,0,7,0"
-                                            Padding="10,8">
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="MEMORY / RAM" FontSize="8"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource AccentBrush}"/>
-                                            <Grid Height="42" Margin="0,5,0,1"
-                                                  ClipToBounds="True">
-                                                <Rectangle Height="1"
-                                                           Fill="{DynamicResource LineBrush}"
-                                                           VerticalAlignment="Center"/>
-                                                <Path x:Name="DashboardMemorySparklineFill"
-                                                      Stretch="Fill"
-                                                      Fill="{DynamicResource AccentSoftBrush}"
-                                                      Opacity="0.55" StrokeThickness="0"
-                                                      Data="M 0,34 L 100,34 Z"/>
-                                                <Path x:Name="DashboardMemorySparklineGlow"
-                                                      Stretch="Fill"
-                                                      Stroke="{DynamicResource AccentBrush}"
-                                                      StrokeThickness="4" Opacity="0.18"
-                                                      Data="M 0,17 L 100,17"/>
-                                                <Path x:Name="DashboardMemorySparkline"
-                                                      Stretch="Fill"
-                                                      Stroke="{DynamicResource AccentBrush}"
-                                                      StrokeThickness="1.8"
-                                                      StrokeLineJoin="Round"
-                                                      StrokeStartLineCap="Round"
-                                                      StrokeEndLineCap="Round"
-                                                      Data="M 0,17 L 100,17"/>
-                                            </Grid>
-                                            <TextBlock x:Name="DashboardMemoryValueText" Text="--%"
-                                                       FontSize="24" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimary}"
-                                                       Margin="0,1,0,0"/>
-                                            <TextBlock x:Name="DashboardMemoryDetailText"
-                                                       Text="Reading physical memory…"
-                                                       FontSize="7" Foreground="{DynamicResource TextMuted}"
-                                                       Margin="0,2,0,0"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
-                                    </Border>
-
-                                    <!-- SYSTEM DRIVE -->
-                                    <Border Grid.Column="3" CornerRadius="8"
-                                            Background="{DynamicResource CardRaised}"
-                                            BorderBrush="{DynamicResource LineBrush}"
-                                            BorderThickness="1" Padding="10,8">
-                                        <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="SYSTEM DRIVE" FontSize="8"
-                                                       FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource AccentBrush}"/>
-                                            <Grid Height="42" Margin="0,5,0,1"
-                                                  ClipToBounds="True">
-                                                <Rectangle Height="1"
-                                                           Fill="{DynamicResource LineBrush}"
-                                                           VerticalAlignment="Center"/>
-                                                <Path x:Name="DashboardDiskSparklineFill"
-                                                      Stretch="Fill"
-                                                      Fill="{DynamicResource AccentSoftBrush}"
-                                                      Opacity="0.55" StrokeThickness="0"
-                                                      Data="M 0,34 L 100,34 Z"/>
-                                                <Path x:Name="DashboardDiskSparklineGlow"
-                                                      Stretch="Fill"
-                                                      Stroke="{DynamicResource AccentBrush}"
-                                                      StrokeThickness="4" Opacity="0.18"
-                                                      Data="M 0,17 L 100,17"/>
-                                                <Path x:Name="DashboardDiskSparkline"
-                                                      Stretch="Fill"
-                                                      Stroke="{DynamicResource AccentBrush}"
-                                                      StrokeThickness="1.8"
-                                                      StrokeLineJoin="Round"
-                                                      StrokeStartLineCap="Round"
-                                                      StrokeEndLineCap="Round"
-                                                      Data="M 0,17 L 100,17"/>
-                                            </Grid>
-                                            <TextBlock x:Name="DashboardDiskValueText" Text="--%"
-                                                       FontSize="24" FontWeight="SemiBold"
-                                                       Foreground="{DynamicResource TextPrimary}"
-                                                       Margin="0,1,0,0"/>
-                                            <TextBlock x:Name="DashboardDiskDetailText"
-                                                       Text="Reading system drive…"
-                                                       FontSize="7" Foreground="{DynamicResource TextMuted}"
-                                                       Margin="0,2,0,0"
-                                                       TextTrimming="CharacterEllipsis"/>
-                                        </StackPanel>
+                                                       Foreground="{DynamicResource AccentBrush}"
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
                                     </Border>
                                 </Grid>
                             </Grid>
@@ -513,73 +517,41 @@
                         </Grid>
 
                         <!-- RECENT FILE ACTIVITY -->
-                        <Grid Grid.Row="2" ClipToBounds="True">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.25*"/>
-                                <ColumnDefinition Width="0.75*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0" Style="{StaticResource CardSurface}"
-                                    Margin="0,0,5,0" Padding="12,9">
-                                <DockPanel LastChildFill="True">
-                                    <TextBlock DockPanel.Dock="Top" Text="RECENT ACTIVITY"
-                                               Foreground="{DynamicResource AccentBrush}"
-                                               FontSize="9" FontWeight="Bold"
-                                               Margin="0,0,0,7"/>
-                                    <Grid ClipToBounds="True">
-                                        <DataGrid x:Name="DashboardActivityGrid"
-                                                  AutoGenerateColumns="False"
-                                                  IsReadOnly="True" CanUserAddRows="False"
-                                                  CanUserSortColumns="False"
-                                                  HeadersVisibility="Column"
-                                                  ScrollViewer.VerticalScrollBarVisibility="Disabled">
-                                            <DataGrid.Columns>
-                                                <DataGridTextColumn Header="Event"
-                                                                    Binding="{Binding Operation}"
-                                                                    Width="105"/>
-                                                <DataGridTextColumn Header="File"
-                                                                    Binding="{Binding FileName}"
-                                                                    Width="*"/>
-                                                <DataGridTextColumn Header="When"
-                                                                    Binding="{Binding TimestampText}"
-                                                                    Width="125"/>
-                                            </DataGrid.Columns>
-                                        </DataGrid>
-                                        <TextBlock x:Name="DashboardActivityEmptyState"
-                                                   Text="Your recent file activity will appear here."
-                                                   Foreground="{DynamicResource TextMuted}"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"
-                                                   FontSize="10" IsHitTestVisible="False"/>
-                                    </Grid>
-                                </DockPanel>
-                            </Border>
-
-                            <Border Grid.Column="1" Style="{StaticResource CardSurface}"
-                                    Margin="5,0,0,0" Padding="12,9">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="LATEST ACTIVITY"
-                                               Foreground="{DynamicResource AccentBrush}"
-                                               FontSize="9" FontWeight="Bold"
-                                               Margin="0,0,0,6"/>
-                                    <TextBlock x:Name="LatestActivityText"
-                                               Text="No file-access events yet"
-                                               Foreground="{DynamicResource TextPrimary}"
-                                               FontSize="13" FontWeight="SemiBold"
-                                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="LatestActivityDetailsText"
-                                               Text="No events recorded."
+                        <Border Grid.Row="2" Style="{StaticResource CardSurface}"
+                                Padding="12,9" ClipToBounds="True">
+                            <DockPanel LastChildFill="True">
+                                <TextBlock DockPanel.Dock="Top" Text="RECENT ACTIVITY"
+                                           Foreground="{DynamicResource AccentBrush}"
+                                           FontSize="9" FontWeight="Bold"
+                                           Margin="0,0,0,7"/>
+                                <Grid ClipToBounds="True">
+                                    <DataGrid x:Name="DashboardActivityGrid"
+                                              AutoGenerateColumns="False"
+                                              IsReadOnly="True" CanUserAddRows="False"
+                                              CanUserSortColumns="False"
+                                              HeadersVisibility="Column"
+                                              ScrollViewer.VerticalScrollBarVisibility="Disabled">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Event"
+                                                                Binding="{Binding Operation}"
+                                                                Width="150"/>
+                                            <DataGridTextColumn Header="File"
+                                                                Binding="{Binding FileName}"
+                                                                Width="*"/>
+                                            <DataGridTextColumn Header="When"
+                                                                Binding="{Binding TimestampText}"
+                                                                Width="165"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <TextBlock x:Name="DashboardActivityEmptyState"
+                                               Text="Your recent file activity will appear here."
                                                Foreground="{DynamicResource TextMuted}"
-                                               FontSize="9" Margin="0,4,0,0"
-                                               TextWrapping="Wrap"/>
-                                    <Button Content="Open activity history"
-                                            Click="DashboardActivity_Click"
-                                            Style="{StaticResource SecondaryButton}"
-                                            HorizontalAlignment="Stretch"
-                                            MinHeight="30" Margin="0,9,0,0"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               FontSize="10" IsHitTestVisible="False"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
                     </Grid>
                 </TabItem>
 
