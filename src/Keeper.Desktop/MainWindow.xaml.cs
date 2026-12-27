@@ -59,7 +59,7 @@ public partial class MainWindow : Window
         {
             foreach (var item in _dataStore.LoadHistory()
                          .Where(IsFileAccessEvent)
-                         .OrderByDescending(entry => entry.Timestamp))
+                         .OrderByDescending(entry => entry.TimestampUtc))
             {
                 _history.Add(item);
             }
@@ -1665,7 +1665,7 @@ public partial class MainWindow : Window
         {
             var history = _dataStore.AppendHistory(new ActivityEntry
             {
-                Timestamp = TehranTime.Now,
+                Timestamp = DateTime.UtcNow,
                 Operation = operation,
                 FileName = fileName,
                 Status = status
