@@ -16,6 +16,13 @@ public static class DefaultApplicationLauncher
             StringComparison.Ordinal);
     }
 
+    // PDF files should always follow the user's current Windows file association.
+    // The browser default and the .pdf file handler are separate Windows choices.
+    public static bool ShouldUseWindowsDefault(string? extension)
+    {
+        return string.Equals(extension, ".pdf", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static ProcessStartInfo CreateStartInfo(string applicationPath, string filePath)
     {
         if (!File.Exists(filePath))
