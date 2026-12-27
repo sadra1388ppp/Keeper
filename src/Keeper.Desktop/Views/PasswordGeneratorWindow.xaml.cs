@@ -15,8 +15,33 @@ public partial class PasswordGeneratorWindow : Window
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        UpdateLengthDisplay();
         GeneratePassword();
         GeneratedPasswordTextBox.SelectAll();
+    }
+
+    private void PasswordLengthSlider_ValueChanged(
+        object sender,
+        RoutedPropertyChangedEventArgs<double> e)
+    {
+        UpdateLengthDisplay();
+    }
+
+    private void LengthPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button &&
+            int.TryParse(button.Tag?.ToString(), out int length))
+        {
+            PasswordLengthSlider.Value = length;
+        }
+    }
+
+    private void UpdateLengthDisplay()
+    {
+        if (PasswordLengthValueText is null || PasswordLengthSlider is null)
+            return;
+
+        PasswordLengthValueText.Text = ((int)PasswordLengthSlider.Value).ToString();
     }
 
     private void GenerateAnother_Click(object sender, RoutedEventArgs e)
@@ -27,15 +52,9 @@ public partial class PasswordGeneratorWindow : Window
 
     private void GeneratePassword()
     {
-        int length = 20;
-        if (LengthComboBox.SelectedItem is ComboBoxItem item &&
-            int.TryParse(item.Tag?.ToString(), out int selectedLength))
-        {
-            length = selectedLength;
-        }
-
+        int length = (int)PasswordLengthSlider.Value;
         GeneratedPasswordTextBox.Text = PasswordTools.Generate(length);
-        StatusText.Text = "Ready. Choose Use Password when you are happy with this result.";
+        StatusText.Text = $"Generated a secure {length}-character password. Choose Use Password when you are happy with this result.";
     }
 
     private void Copy_Click(object sender, RoutedEventArgs e)
