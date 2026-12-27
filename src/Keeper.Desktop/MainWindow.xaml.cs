@@ -1327,6 +1327,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        _idleLockTimer.Stop();
         try
         {
             var verify = new AppLockWindow(
@@ -1352,7 +1353,6 @@ public partial class MainWindow : Window
             if (change.ShowDialog() != true)
                 return;
 
-            _lastUserActivityUtc = DateTime.UtcNow;
             RefreshAppLockSettingsUi();
             SetStatus("Master password changed successfully.");
         }
@@ -1363,6 +1363,14 @@ public partial class MainWindow : Window
                 "KEEPER could not change the master password. The existing password remains active.",
                 "Password was not changed");
         }
+        finally
+        {
+            if (_appLockService.HasPassword && IsLoaded && IsVisible)
+            {
+                _lastUserActivityUtc = DateTime.UtcNow;
+                _idleLockTimer.Start();
+            }
+        }
     }
 
     private void RemoveAppLockSettingsButton_Click(object sender, RoutedEventArgs e)
@@ -1370,6 +1378,7 @@ public partial class MainWindow : Window
         if (!_appLockService.HasPassword)
             return;
 
+        _idleLockTimer.Stop();
         try
         {
             var remove = new AppLockWindow(
@@ -1383,8 +1392,6 @@ public partial class MainWindow : Window
             if (remove.ShowDialog() != true)
                 return;
 
-            _idleLockTimer.Stop();
-            _lastUserActivityUtc = DateTime.UtcNow;
             RefreshAppLockSettingsUi();
             ShowAppLockReminderIfNeeded();
             SetStatus("Master password removed. Application locking is disabled.");
@@ -1395,6 +1402,14 @@ public partial class MainWindow : Window
             ShowMessage(
                 "KEEPER could not remove the master password. The existing protection remains active.",
                 "Password was not removed");
+        }
+        finally
+        {
+            if (_appLockService.HasPassword && IsLoaded && IsVisible)
+            {
+                _lastUserActivityUtc = DateTime.UtcNow;
+                _idleLockTimer.Start();
+            }
         }
     }
 
