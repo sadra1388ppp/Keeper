@@ -1618,9 +1618,6 @@ public partial class MainWindow : Window
         DashboardSystemStatusIndicator.Fill = snapshot.IsMonitoringAvailable
             ? (Brush)FindResource("SuccessBrush")
             : (Brush)FindResource("WarningBrush");
-        DashboardSystemHealthStatusText.Foreground = snapshot.IsMonitoringAvailable
-            ? (Brush)FindResource("SuccessBrush")
-            : (Brush)FindResource("WarningBrush");
 
         if (snapshot.CpuUsagePercent is double cpuUsage)
         {
