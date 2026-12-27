@@ -7,13 +7,19 @@ namespace Keeper.Desktop;
 
 public partial class App : Application
 {
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         DispatcherUnhandledException += HandleDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += HandleDomainUnhandledException;
         TaskScheduler.UnobservedTaskException += HandleUnobservedTaskException;
 
         base.OnStartup(e);
+
+        // Acquire authoritative UTC from Internet time sources before any file
+        // access prompt can record an activity event. This never changes Windows time.
+        await TehranTime.SynchronizeFromNetworkAsync();
+        TehranTime.StartBackgroundSynchronization();
+
         // Keep the process alive while the modal master-password prompt is the
         // only visible window. The actual main window becomes the shutdown owner later.
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
