@@ -14,6 +14,9 @@ public partial class App : Application
         TaskScheduler.UnobservedTaskException += HandleUnobservedTaskException;
 
         base.OnStartup(e);
+        // Keep the process alive while the modal master-password prompt is the
+        // only visible window. The actual main window becomes the shutdown owner later.
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
         try
         {
@@ -46,19 +49,46 @@ public partial class App : Application
             return;
         }
 
+        AppLockService appLockService;
+        try
+        {
+            appLockService = new AppLockService();
+            var settings = new LocalDataStore().LoadSettings();
+
+            // Application authentication runs before every KEEPER entry point,
+            // including opening a protected .KEEPER file through Explorer.
+            if (appLockService.HasPassword)
+            {
+                var passwordPrompt = new AppLockWindow(
+                    appLockService,
+                    isSetup: false,
+                    isDarkTheme: settings.IsDarkTheme);
+
+                if (passwordPrompt.ShowDialog() != true)
+                {
+                    Shutdown();
+                    return;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            ShowStartupFailure(exception, "VerifyApplicationPassword");
+            return;
+        }
+
         var openFileIndex = Array.FindIndex(
             e.Args,
             argument => string.Equals(argument, "--open-file", StringComparison.OrdinalIgnoreCase));
 
         if (openFileIndex >= 0 && openFileIndex + 1 < e.Args.Length)
         {
-            // Explorer file-open requests get only the small access prompt.
-            // The main KEEPER dashboard is not created for this launch path.
             try
             {
                 var prompt = new AccessPromptWindow(e.Args[openFileIndex + 1]);
                 MainWindow = prompt;
                 prompt.Show();
+                ShutdownMode = ShutdownMode.OnMainWindowClose;
             }
             catch (Exception exception)
             {
@@ -70,27 +100,10 @@ public partial class App : Application
 
         try
         {
-            var appLockService = new AppLockService();
-            var settings = new LocalDataStore().LoadSettings();
-
-            if (appLockService.HasPassword)
-            {
-                var passwordPrompt = new AppLockWindow(
-                    appLockService,
-                    isSetup: false,
-                    isDarkTheme: settings.IsDarkTheme);
-
-                // Closing the prompt exits KEEPER; it never bypasses authentication.
-                if (passwordPrompt.ShowDialog() != true)
-                {
-                    Shutdown();
-                    return;
-                }
-            }
-
             var window = new MainWindow(appLockService);
             MainWindow = window;
             window.Show();
+            ShutdownMode = ShutdownMode.OnMainWindowClose;
         }
         catch (Exception exception)
         {

@@ -17,7 +17,7 @@ public partial class MainWindow : Window
 {
     private readonly LocalDataStore _dataStore = new();
     private readonly AppLockService _appLockService;
-    private readonly DispatcherTimer _idleLockTimer =
+    private readonly System.Windows.Threading.DispatcherTimer _idleLockTimer =
         new() { Interval = TimeSpan.FromSeconds(1) };
     private DateTime _lastUserActivityUtc = DateTime.UtcNow;
     private bool _isLockDialogOpen;
