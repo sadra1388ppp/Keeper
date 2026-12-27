@@ -332,6 +332,20 @@ public sealed class FileProtectionStoreTests : IDisposable
     }
 
     [Fact]
+    public void EmptyPolicyDatabase_IsTreatedAsAnEmptyPolicy()
+    {
+        var policyPath = Path.Combine(_root, "empty-policy");
+        Directory.CreateDirectory(policyPath);
+        var databasePath = Path.Combine(policyPath, "protected-files.json");
+        File.WriteAllText(databasePath, string.Empty);
+
+        var store = new FileProtectionStore(policyPath);
+
+        Assert.Empty(store.GetAll());
+        Assert.Equal(string.Empty, File.ReadAllText(databasePath));
+    }
+
+    [Fact]
     public void CorruptedPolicyDatabase_IsPreservedAndDoesNotAllowNewRecordsToOverwriteIt()
     {
         var policyPath = Path.Combine(_root, "corrupted-policy");
