@@ -649,34 +649,106 @@
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
+
                                         <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                            <Grid>
+                                            <Grid Height="30">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
                                                 </Grid.ColumnDefinitions>
-                                                <TextBlock Text="PASSWORD" Foreground="{DynamicResource TextPrimary}"
+                                                <TextBlock Text="PASSWORD"
+                                                           Foreground="{DynamicResource TextPrimary}"
                                                            FontWeight="SemiBold" FontSize="11"
                                                            VerticalAlignment="Center"/>
                                                 <Button Grid.Column="1" Content="Generate"
                                                         Style="{StaticResource SecondaryButton}"
                                                         MinWidth="84" Height="28" Padding="9,4"
-                                                        FontSize="9" Margin="0,0,0,2"
+                                                        FontSize="9"
                                                         Click="ProtectFileGeneratePassword_Click"/>
                                             </Grid>
-                                            <PasswordBox x:Name="ProtectPassword" Height="48"
-                                                         Margin="0,7,0,0" Padding="13,8"
-                                                         PasswordChanged="ProtectPassword_Changed"/>
+                                            <Grid Height="48" Margin="0,7,0,0">
+                                                <PasswordBox x:Name="ProtectPassword"
+                                                             Height="48" Margin="0"
+                                                             Padding="12,4,46,4"
+                                                             VerticalContentAlignment="Center"
+                                                             PasswordChanged="ProtectPassword_Changed"/>
+                                                <TextBox x:Name="ProtectPasswordVisibleTextBox"
+                                                         Visibility="Collapsed"
+                                                         Height="48" Margin="0"
+                                                         Padding="12,4,46,4"
+                                                         VerticalContentAlignment="Center"
+                                                         TextWrapping="NoWrap"
+                                                         AcceptsReturn="False"
+                                                         TextChanged="ProtectPasswordVisibleTextBox_TextChanged"/>
+                                                <Button x:Name="ProtectPasswordVisibilityButton"
+                                                        Click="ToggleProtectPasswordVisibility_Click"
+                                                        Style="{StaticResource QuietButton}"
+                                                        Width="36" Height="34"
+                                                        MinWidth="36" MinHeight="34"
+                                                        Padding="0" Margin="0,0,7,0"
+                                                        HorizontalAlignment="Right"
+                                                        VerticalAlignment="Center"
+                                                        Background="{DynamicResource CardRaised}"
+                                                        BorderBrush="{DynamicResource LineBrush}"
+                                                        BorderThickness="1"
+                                                        ToolTip="Show password">
+                                                    <TextBlock x:Name="ProtectPasswordVisibilityGlyph"
+                                                               Text="&#xE890;"
+                                                               FontFamily="Segoe MDL2 Assets"
+                                                               FontSize="16"
+                                                               Foreground="{DynamicResource AccentBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Button>
+                                            </Grid>
                                             <TextBlock x:Name="PasswordStrengthText"
                                                        Text="Password strength: not set"
                                                        Foreground="{DynamicResource TextMuted}"
                                                        FontSize="10" Margin="2,7,0,0"/>
                                         </StackPanel>
+
                                         <StackPanel Grid.Column="1" Margin="10,0,0,0">
-                                            <TextBlock Text="CONFIRM PASSWORD" Foreground="{DynamicResource TextPrimary}"
-                                                       FontWeight="SemiBold" FontSize="11"/>
-                                            <PasswordBox x:Name="ConfirmProtectPassword" Height="48"
-                                                         Margin="0,7,0,0" Padding="13,8"/>
+                                            <Grid Height="30">
+                                                <TextBlock Text="CONFIRM PASSWORD"
+                                                           Foreground="{DynamicResource TextPrimary}"
+                                                           FontWeight="SemiBold" FontSize="11"
+                                                           VerticalAlignment="Center"/>
+                                            </Grid>
+                                            <Grid Height="48" Margin="0,7,0,0">
+                                                <PasswordBox x:Name="ConfirmProtectPassword"
+                                                             Height="48" Margin="0"
+                                                             Padding="12,4,46,4"
+                                                             VerticalContentAlignment="Center"
+                                                             PasswordChanged="ConfirmProtectPassword_Changed"/>
+                                                <TextBox x:Name="ConfirmProtectPasswordVisibleTextBox"
+                                                         Visibility="Collapsed"
+                                                         Height="48" Margin="0"
+                                                         Padding="12,4,46,4"
+                                                         VerticalContentAlignment="Center"
+                                                         TextWrapping="NoWrap"
+                                                         AcceptsReturn="False"
+                                                         TextChanged="ConfirmProtectPasswordVisibleTextBox_TextChanged"/>
+                                                <Button x:Name="ConfirmProtectPasswordVisibilityButton"
+                                                        Click="ToggleConfirmProtectPasswordVisibility_Click"
+                                                        Style="{StaticResource QuietButton}"
+                                                        Width="36" Height="34"
+                                                        MinWidth="36" MinHeight="34"
+                                                        Padding="0" Margin="0,0,7,0"
+                                                        HorizontalAlignment="Right"
+                                                        VerticalAlignment="Center"
+                                                        Background="{DynamicResource CardRaised}"
+                                                        BorderBrush="{DynamicResource LineBrush}"
+                                                        BorderThickness="1"
+                                                        ToolTip="Show password">
+                                                    <TextBlock x:Name="ConfirmProtectPasswordVisibilityGlyph"
+                                                               Text="&#xE890;"
+                                                               FontFamily="Segoe MDL2 Assets"
+                                                               FontSize="16"
+                                                               Foreground="{DynamicResource AccentBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Button>
+                                            </Grid>
                                         </StackPanel>
                                     </Grid>
 
