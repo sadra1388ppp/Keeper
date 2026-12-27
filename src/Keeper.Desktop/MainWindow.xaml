@@ -180,6 +180,9 @@
                                            Foreground="{DynamicResource AccentBrush}"/>
                                 <TextBlock x:Name="DashboardClockDateText" Text="MON, 01 JAN 2026"
                                            FontSize="7" Foreground="{DynamicResource TextMuted}"/>
+                                <TextBlock x:Name="ClockSyncStatusText" Text="CHECKING INTERNET TIME"
+                                           FontSize="6" Foreground="{DynamicResource TextMuted}"
+                                           ToolTip="KEEPER synchronizes with public NTP time servers without changing Windows time settings."/>
                             </StackPanel>
                             <Grid Grid.Column="1" Width="40" Height="40" VerticalAlignment="Center">
                                 <Ellipse Fill="{DynamicResource InputBackground}"
