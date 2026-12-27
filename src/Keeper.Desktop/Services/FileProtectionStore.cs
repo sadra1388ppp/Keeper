@@ -517,6 +517,7 @@ public sealed class FileProtectionStore
                 (!string.IsNullOrWhiteSpace(record.OpenFilePath) &&
                  !Path.IsPathFullyQualified(record.OpenFilePath)) ||
                 (!string.IsNullOrWhiteSpace(record.DefaultApplicationPath) &&
+                 !DefaultApplicationLauncher.IsShellDefaultApplication(record.DefaultApplicationPath) &&
                  !Path.IsPathFullyQualified(record.DefaultApplicationPath)))
             {
                 throw new InvalidDataException(
