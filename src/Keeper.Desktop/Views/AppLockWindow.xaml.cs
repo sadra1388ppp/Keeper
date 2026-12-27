@@ -1,5 +1,7 @@
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Shapes;
 using Keeper.Desktop.Services;
 
 namespace Keeper.Desktop.Views;
@@ -18,31 +20,22 @@ public partial class AppLockWindow : Window
         if (_isSetup)
         {
             HeadingText.Text = "Protect your workspace";
-            DescriptionText.Text = "Create a master password. KEEPER will request it every time the application starts and after 30 seconds of inactivity.";
+            DescriptionText.Text = "Create a master password. KEEPER will be locked whenever it starts and after 30 seconds without keyboard or mouse activity.";
             ConfirmPanel.Visibility = Visibility.Visible;
             PrimaryButton.Content = "CREATE MASTER PASSWORD";
-        }
-
-        if (!isDarkTheme)
-        {
-            DialogSurface.Background = System.Windows.Media.Brushes.White;
-            DialogSurface.BorderBrush = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(216, 225, 235));
-            BrandText.Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(23, 38, 58));
-            HeadingText.Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(23, 38, 58));
-            DescriptionText.Foreground = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(101, 118, 139));
-            LogoBadge.Background = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(22, 143, 125));
         }
     }
 
     private string CurrentPassword =>
-        PasswordVisibleInput.Visibility == Visibility.Visible
-            ? PasswordVisibleInput.Text
-            : PasswordInput.Password;
+        ReadPassword(PasswordInput, PasswordVisibleInput);
+
+    private string ConfirmationPassword =>
+        ReadPassword(ConfirmPasswordInput, ConfirmPasswordVisibleInput);
+
+    private static string ReadPassword(PasswordBox hiddenInput, TextBox visibleInput) =>
+        visibleInput.Visibility == Visibility.Visible
+            ? visibleInput.Text
+            : hiddenInput.Password;
 
     private void AppLockWindow_Loaded(object sender, RoutedEventArgs e)
     {
@@ -63,32 +56,93 @@ public partial class AppLockWindow : Window
         }
     }
 
-    private void PasswordVisibleInput_TextChanged(
-        object sender,
-        System.Windows.Controls.TextChangedEventArgs e)
+    private void PasswordVisibleInput_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (PasswordVisibleInput.Visibility == Visibility.Visible)
             PasswordInput.Password = PasswordVisibleInput.Text;
     }
 
+    private void ConfirmPasswordVisibleInput_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (ConfirmPasswordVisibleInput.Visibility == Visibility.Visible)
+            ConfirmPasswordInput.Password = ConfirmPasswordVisibleInput.Text;
+    }
+
+    private static void TogglePasswordVisibility(
+        PasswordBox hiddenInput,
+        TextBox visibleInput,
+        Path visibilitySlash,
+        Button visibilityButton)
+    {
+        if (visibleInput.Visibility == Visibility.Visible)
+        {
+            hiddenInput.Password = visibleInput.Text;
+            visibleInput.Visibility = Visibility.Collapsed;
+            visibleInput.Clear();
+            hiddenInput.Visibility = Visibility.Visible;
+            visibilitySlash.Visibility = Visibility.Collapsed;
+            visibilityButton.ToolTip = "Show password";
+            hiddenInput.Focus();
+            return;
+        }
+
+        visibleInput.Text = hiddenInput.Password;
+        hiddenInput.Visibility = Visibility.Collapsed;
+        visibleInput.Visibility = Visibility.Visible;
+        visibilitySlash.Visibility = Visibility.Visible;
+        visibilityButton.ToolTip = "Hide password";
+        visibleInput.Focus();
+        visibleInput.CaretIndex = visibleInput.Text.Length;
+    }
+
     private void TogglePasswordVisibility_Click(object sender, RoutedEventArgs e)
     {
+        TogglePasswordVisibility(
+            PasswordInput,
+            PasswordVisibleInput,
+            PasswordVisibilitySlash,
+            PasswordVisibilityButton);
+    }
+
+    private void ToggleConfirmPasswordVisibility_Click(object sender, RoutedEventArgs e)
+    {
+        TogglePasswordVisibility(
+            ConfirmPasswordInput,
+            ConfirmPasswordVisibleInput,
+            ConfirmPasswordVisibilitySlash,
+            ConfirmPasswordVisibilityButton);
+    }
+
+    private void FocusPasswordInput()
+    {
         if (PasswordVisibleInput.Visibility == Visibility.Visible)
-        {
-            PasswordInput.Password = PasswordVisibleInput.Text;
-            PasswordVisibleInput.Visibility = Visibility.Collapsed;
-            PasswordInput.Visibility = Visibility.Visible;
-            PasswordInput.Focus();
-            PasswordInput.SelectAll();
-        }
-        else
-        {
-            PasswordVisibleInput.Text = PasswordInput.Password;
-            PasswordInput.Visibility = Visibility.Collapsed;
-            PasswordVisibleInput.Visibility = Visibility.Visible;
             PasswordVisibleInput.Focus();
-            PasswordVisibleInput.CaretIndex = PasswordVisibleInput.Text.Length;
-        }
+        else
+            PasswordInput.Focus();
+    }
+
+    private void FocusConfirmationInput()
+    {
+        if (ConfirmPasswordVisibleInput.Visibility == Visibility.Visible)
+            ConfirmPasswordVisibleInput.Focus();
+        else
+            ConfirmPasswordInput.Focus();
+    }
+
+    private void ClearPasswordInputs()
+    {
+        PasswordInput.Clear();
+        PasswordVisibleInput.Clear();
+        ConfirmPasswordInput.Clear();
+        ConfirmPasswordVisibleInput.Clear();
+        PasswordVisibilitySlash.Visibility = Visibility.Collapsed;
+        ConfirmPasswordVisibilitySlash.Visibility = Visibility.Collapsed;
+        PasswordInput.Visibility = Visibility.Visible;
+        PasswordVisibleInput.Visibility = Visibility.Collapsed;
+        ConfirmPasswordInput.Visibility = Visibility.Visible;
+        ConfirmPasswordVisibleInput.Visibility = Visibility.Collapsed;
+        PasswordVisibilityButton.ToolTip = "Show password";
+        ConfirmPasswordVisibilityButton.ToolTip = "Show confirmation";
     }
 
     private void SubmitButton_Click(object sender, RoutedEventArgs e)
@@ -105,26 +159,30 @@ public partial class AppLockWindow : Window
             catch (ArgumentException exception)
             {
                 ValidationText.Text = exception.Message;
+                FocusPasswordInput();
                 return;
             }
 
-            if (!string.Equals(password, ConfirmPasswordInput.Password, StringComparison.Ordinal))
+            if (!string.Equals(password, ConfirmationPassword, StringComparison.Ordinal))
             {
                 ValidationText.Text = "The passwords do not match.";
                 ConfirmPasswordInput.Clear();
-                ConfirmPasswordInput.Focus();
+                ConfirmPasswordVisibleInput.Clear();
+                FocusConfirmationInput();
                 return;
             }
 
             try
             {
                 _appLockService.SetPassword(password);
+                ClearPasswordInputs();
                 DialogResult = true;
             }
             catch (Exception exception)
             {
                 KeeperDiagnostics.LogException(exception, "CreateAppLockPassword");
                 ValidationText.Text = "The master password could not be saved. Check KEEPER's local data folder and try again.";
+                FocusPasswordInput();
             }
 
             return;
@@ -134,14 +192,14 @@ public partial class AppLockWindow : Window
         {
             if (_appLockService.VerifyPassword(password))
             {
+                ClearPasswordInputs();
                 DialogResult = true;
                 return;
             }
 
             ValidationText.Text = "Incorrect password. Please try again.";
-            PasswordInput.Clear();
-            PasswordVisibleInput.Clear();
-            PasswordInput.Focus();
+            ClearPasswordInputs();
+            FocusPasswordInput();
         }
         catch (Exception exception)
         {

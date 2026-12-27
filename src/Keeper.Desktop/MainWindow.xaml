@@ -1257,30 +1257,73 @@
                                         <RowDefinition Height="Auto"/>
                                         <RowDefinition Height="Auto"/>
                                     </Grid.RowDefinitions>
+
                                     <StackPanel>
-                                        <TextBlock Text="APPLICATION SECURITY" Foreground="{DynamicResource AccentBrush}"
+                                        <TextBlock Text="APPLICATION SECURITY"
+                                                   Foreground="{DynamicResource AccentBrush}"
                                                    FontSize="10" FontWeight="Bold"/>
                                         <TextBlock Text="Lock access to KEEPER"
-                                                   Style="{StaticResource SectionTitle}" Margin="0,7,0,4"/>
+                                                   Style="{StaticResource SectionTitle}"
+                                                   Margin="0,7,0,4"/>
                                         <TextBlock Text="Require your master password whenever KEEPER starts and automatically lock the workspace after 30 seconds without activity."
-                                                   Style="{StaticResource SupportingText}" TextWrapping="Wrap"/>
+                                                   Style="{StaticResource SupportingText}"
+                                                   TextWrapping="Wrap" MaxWidth="620"/>
                                     </StackPanel>
-                                    <Grid Grid.Row="1" Margin="0,16,0,0">
+
+                                    <Grid Grid.Row="1" Margin="0,18,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock x:Name="AppLockStatusText"
-                                                   Text="No master password is set."
-                                                   Style="{StaticResource SupportingText}"
-                                                   VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                        <Button x:Name="AppLockSettingsButton" Grid.Column="1"
+
+                                        <Border Grid.Column="0"
+                                                Background="{DynamicResource InputBackground}"
+                                                BorderBrush="{DynamicResource LineBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="10"
+                                                Padding="12,10"
+                                                Margin="0,0,14,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="34"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="30" Height="30"
+                                                        CornerRadius="8"
+                                                        Background="{DynamicResource AccentSoftBrush}"
+                                                        VerticalAlignment="Center">
+                                                    <TextBlock Text="&#xE72E;"
+                                                               FontFamily="Segoe MDL2 Assets"
+                                                               FontSize="15"
+                                                               Foreground="{DynamicResource AccentBrush}"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock x:Name="AppLockStatusText"
+                                                           Grid.Column="1"
+                                                           Text="No master password is set."
+                                                           Style="{StaticResource SupportingText}"
+                                                           TextWrapping="Wrap"
+                                                           VerticalAlignment="Center"
+                                                           Margin="10,0,0,0"/>
+                                            </Grid>
+                                        </Border>
+
+                                        <Button x:Name="AppLockSettingsButton"
+                                                Grid.Column="1"
                                                 Content="SET MASTER PASSWORD"
                                                 Click="AppLockSettingsButton_Click"
                                                 Background="{DynamicResource AccentBrush}"
                                                 Foreground="{DynamicResource ChromeBadgeForeground}"
-                                                BorderThickness="0" Padding="14,10"
-                                                FontSize="10" FontWeight="Bold" Cursor="Hand"/>
+                                                BorderBrush="{DynamicResource AccentBrush}"
+                                                BorderThickness="1"
+                                                Padding="14,10"
+                                                MinHeight="44"
+                                                MinWidth="184"
+                                                FontSize="10"
+                                                FontWeight="Bold"
+                                                Cursor="Hand"
+                                                VerticalAlignment="Stretch"/>
                                     </Grid>
                                 </Grid>
                             </Border>
