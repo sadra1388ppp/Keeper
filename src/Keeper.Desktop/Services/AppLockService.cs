@@ -52,7 +52,7 @@ public sealed class AppLockService
     public bool HasPassword => !string.IsNullOrEmpty(_state.PasswordSalt) &&
                                !string.IsNullOrEmpty(_state.PasswordHash);
 
-    public bool HasShownReminder => _state.HasShownReminder;
+    public bool HasDismissedReminder => _state.HasDismissedReminder;
 
     public void SetPassword(string password)
     {
@@ -73,7 +73,7 @@ public sealed class AppLockService
                 var latest = LoadStateCore();
                 latest.PasswordSalt = Convert.ToBase64String(salt);
                 latest.PasswordHash = Convert.ToBase64String(hash);
-                latest.HasShownReminder = true;
+                latest.HasDismissedReminder = true;
                 SaveStateCore(latest);
                 _state = latest;
             }
@@ -117,19 +117,19 @@ public sealed class AppLockService
         }
     }
 
-    public void MarkReminderShown()
+    public void MarkReminderDismissed()
     {
         lock (_sync)
         {
             using var storeLock = AcquireStoreMutex();
             var latest = LoadStateCore();
-            if (latest.HasShownReminder)
+            if (latest.HasDismissedReminder)
             {
                 _state = latest;
                 return;
             }
 
-            latest.HasShownReminder = true;
+            latest.HasDismissedReminder = true;
             SaveStateCore(latest);
             _state = latest;
         }
@@ -264,6 +264,6 @@ public sealed class AppLockService
         public int Version { get; set; } = CurrentVersion;
         public string? PasswordSalt { get; set; }
         public string? PasswordHash { get; set; }
-        public bool HasShownReminder { get; set; }
+        public bool HasDismissedReminder { get; set; }
     }
 }

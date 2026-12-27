@@ -242,7 +242,7 @@ public partial class MainWindow : Window
         _lastUserActivityUtc = DateTime.UtcNow;
         InputManager.Current.PreProcessInput += Application_PreProcessInput;
         RefreshAppLockSettingsUi();
-        ShowAppLockReminderOnce();
+        ShowAppLockReminderIfNeeded();
 
         if (_appLockService.HasPassword)
             _idleLockTimer.Start();
@@ -319,9 +319,6 @@ public partial class MainWindow : Window
 
     private void NavigateTo(int index)
     {
-        if (index != 0 && AppLockReminderBanner is not null)
-            AppLockReminderBanner.Visibility = Visibility.Collapsed;
-
         MainTabs.SelectedIndex = index;
 
         var page = index switch
@@ -1244,21 +1241,14 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ShowAppLockReminderOnce()
+    private void ShowAppLockReminderIfNeeded()
     {
-        if (_appLockService.HasPassword || _appLockService.HasShownReminder)
+        if (_appLockService.HasPassword || _appLockService.HasDismissedReminder)
             return;
 
+        // Showing the reminder does not dismiss it. Persist only an explicit
+        // user dismissal or successful master-password creation.
         AppLockReminderBanner.Visibility = Visibility.Visible;
-
-        try
-        {
-            _appLockService.MarkReminderShown();
-        }
-        catch (Exception exception)
-        {
-            KeeperDiagnostics.LogException(exception, "MarkAppLockReminderShown");
-        }
     }
 
     private void RefreshAppLockSettingsUi()
@@ -1285,7 +1275,20 @@ public partial class MainWindow : Window
 
     private void DismissAppLockReminder_Click(object sender, RoutedEventArgs e)
     {
-        AppLockReminderBanner.Visibility = Visibility.Collapsed;
+        try
+        {
+            _appLockService.MarkReminderDismissed();
+            AppLockReminderBanner.Visibility = Visibility.Collapsed;
+            SetStatus("Master password reminder dismissed.");
+        }
+        catch (Exception exception)
+        {
+            KeeperDiagnostics.LogException(exception, "DismissAppLockReminder");
+            ShowMessage(
+                "KEEPER could not save your choice. The reminder will stay visible and appear again next time. " +
+                exception.Message,
+                "Reminder was not dismissed");
+        }
     }
 
     private void OpenAppLockSetup()

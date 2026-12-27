@@ -13,7 +13,7 @@ public sealed class AppLockServiceTests
         var service = new AppLockService(directory.Path);
 
         Assert.False(service.HasPassword);
-        Assert.False(service.HasShownReminder);
+        Assert.False(service.HasDismissedReminder);
     }
 
     [Fact]
@@ -47,17 +47,32 @@ public sealed class AppLockServiceTests
     }
 
     [Fact]
-    public void ReminderShown_IsPersistedAcrossInstances()
+    public void ReminderDismissal_IsPersistedAcrossInstances()
     {
         using var directory = new TemporaryDirectory();
         var service = new AppLockService(directory.Path);
 
-        service.MarkReminderShown();
+        service.MarkReminderDismissed();
 
         var reopened = new AppLockService(directory.Path);
-        Assert.True(reopened.HasShownReminder);
-        reopened.MarkReminderShown();
-        Assert.True(new AppLockService(directory.Path).HasShownReminder);
+        Assert.True(reopened.HasDismissedReminder);
+        reopened.MarkReminderDismissed();
+        Assert.True(new AppLockService(directory.Path).HasDismissedReminder);
+    }
+
+    [Fact]
+    public void LegacyReminderShownFlag_DoesNotCountAsUserDismissal()
+    {
+        using var directory = new TemporaryDirectory();
+        File.WriteAllText(
+            Path.Combine(directory.Path, "app-lock.json"),
+            """{"Version":1,"HasShownReminder":true}""",
+            Encoding.UTF8);
+
+        var service = new AppLockService(directory.Path);
+
+        Assert.False(service.HasPassword);
+        Assert.False(service.HasDismissedReminder);
     }
 
     [Fact]

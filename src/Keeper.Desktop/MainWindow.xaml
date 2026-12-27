@@ -149,7 +149,7 @@
 
         <Grid x:Name="WorkspaceGrid" Grid.Row="1" Grid.Column="1" Margin="30,24,30,26">
             <Grid.RowDefinitions>
-                <RowDefinition Height="98"/>
+                <RowDefinition Height="68"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
@@ -158,40 +158,6 @@
                     <TextBlock x:Name="PageTitle" Text="Dashboard" FontSize="25"
                                FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}"/>
                     <TextBlock x:Name="PageSubtitle" Visibility="Collapsed" Text=""/>
-                    <Border x:Name="AppLockReminderBanner" Visibility="Collapsed"
-                            Margin="0,7,0,0" Padding="10,6" MaxWidth="610"
-                            HorizontalAlignment="Left" CornerRadius="9"
-                            Background="{DynamicResource AccentSoftBrush}"
-                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
-                                <TextBlock Text="SECURE YOUR KEEPER WORKSPACE"
-                                           FontSize="9" FontWeight="Bold"
-                                           Foreground="{DynamicResource AccentBrush}"/>
-                                <TextBlock Text="Set a master password and enable automatic locking."
-                                           FontSize="10" Foreground="{DynamicResource TextPrimary}"
-                                           Margin="0,2,0,0"/>
-                            </StackPanel>
-                            <Button Grid.Column="1" Content="Set password"
-                                    Click="AppLockReminderSetPassword_Click"
-                                    Background="{DynamicResource AccentBrush}"
-                                    Foreground="{DynamicResource ChromeBadgeForeground}"
-                                    BorderThickness="0" Padding="10,5" FontSize="10"
-                                    FontWeight="SemiBold" Cursor="Hand" Margin="0,0,6,0"/>
-                            <Button Grid.Column="2" Content="Dismiss"
-                                    Click="DismissAppLockReminder_Click"
-                                    Background="Transparent"
-                                    Foreground="{DynamicResource TextMuted}"
-                                    BorderBrush="{DynamicResource LineBrush}"
-                                    BorderThickness="1" Padding="9,5" FontSize="10"
-                                    Cursor="Hand"/>
-                        </Grid>
-                    </Border>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal"
                             HorizontalAlignment="Right"
@@ -282,6 +248,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="192"/>
                             <RowDefinition Height="72"/>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
@@ -565,8 +532,55 @@
                             </Border>
                         </Grid>
 
+                        <!-- MASTER PASSWORD REMINDER -->
+                        <Border x:Name="AppLockReminderBanner" Grid.Row="2"
+                                Visibility="Collapsed" Margin="0,0,0,8"
+                                Padding="13,10" CornerRadius="11"
+                                Background="{DynamicResource AccentSoftBrush}"
+                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Width="38" Height="38" CornerRadius="10"
+                                        Background="{DynamicResource CardRaised}"
+                                        BorderBrush="{DynamicResource LineBrush}"
+                                        BorderThickness="1" VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets"
+                                               FontSize="19" Foreground="{DynamicResource AccentBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center"
+                                            Margin="12,0,12,0">
+                                    <TextBlock Text="SECURE YOUR KEEPER WORKSPACE"
+                                               FontSize="9" FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentBrush}"/>
+                                    <TextBlock Text="Create a master password to lock KEEPER at startup and after 30 seconds of inactivity."
+                                               FontSize="10" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextPrimary}" Margin="0,3,0,0"/>
+                                </StackPanel>
+                                <Button Grid.Column="2" Content="Set master password"
+                                        Click="AppLockReminderSetPassword_Click"
+                                        Background="{DynamicResource AccentBrush}"
+                                        Foreground="{DynamicResource ChromeBadgeForeground}"
+                                        BorderThickness="0" Padding="13,8"
+                                        FontSize="10" FontWeight="SemiBold"
+                                        Cursor="Hand" Margin="0,0,7,0"/>
+                                <Button Grid.Column="3" Content="Dismiss"
+                                        Click="DismissAppLockReminder_Click"
+                                        Background="Transparent"
+                                        Foreground="{DynamicResource TextMuted}"
+                                        BorderBrush="{DynamicResource LineBrush}"
+                                        BorderThickness="1" Padding="12,8"
+                                        FontSize="10" Cursor="Hand"/>
+                            </Grid>
+                        </Border>
+
                         <!-- RECENT FILE ACTIVITY -->
-                        <Border Grid.Row="2" Style="{StaticResource CardSurface}"
+                        <Border Grid.Row="3" Style="{StaticResource CardSurface}"
                                 Padding="12,9" ClipToBounds="True">
                             <DockPanel LastChildFill="True">
                                 <TextBlock DockPanel.Dock="Top" Text="RECENT ACTIVITY"
