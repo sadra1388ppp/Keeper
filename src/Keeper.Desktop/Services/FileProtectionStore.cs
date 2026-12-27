@@ -204,7 +204,8 @@ public sealed class FileProtectionStore
             // Preserve a previously saved desktop app only while it still exists.
             // Old stale entries must not override the shell fallback for packaged
             // Windows apps or extensions such as .exe.
-            if (database.DefaultApplications.TryGetValue(originalExtension, out var previousApplication) &&
+            if (!useShellDefault &&
+                database.DefaultApplications.TryGetValue(originalExtension, out var previousApplication) &&
                 !string.IsNullOrWhiteSpace(previousApplication) &&
                 (DefaultApplicationLauncher.IsShellDefaultApplication(previousApplication) ||
                  File.Exists(previousApplication)))

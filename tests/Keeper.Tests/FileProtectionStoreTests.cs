@@ -508,6 +508,36 @@ public sealed class FileProtectionStoreTests : IDisposable
         Assert.Equal("second image", File.ReadAllText(secondPath));
     }
 
+    [Fact]
+    public void Protect_UsesShellDefaultWhenExplicitlyRequestedEvenIfAnOldAppIsSaved()
+    {
+        var firstPath = Path.Combine(_root, "first.exe");
+        var secondPath = Path.Combine(_root, "second.exe");
+        File.WriteAllText(firstPath, "first executable");
+        File.WriteAllText(secondPath, "second executable");
+
+        var policyPath = Path.Combine(_root, "shell-default-overrides-saved-app-policy");
+        var store = new FileProtectionStore(policyPath);
+        var firstRecord = store.Protect(
+            firstPath,
+            "First executable password!23",
+            _fakeApplicationPath);
+
+        var secondRecord = store.Protect(
+            secondPath,
+            "Second executable password!23",
+            DefaultApplicationLauncher.ShellDefaultApplication);
+
+        Assert.Equal(DefaultApplicationLauncher.ShellDefaultApplication, secondRecord.DefaultApplicationPath);
+        Assert.Equal(DefaultApplicationLauncher.ShellDefaultApplication,
+            store.GetDefaultApplicationForExtension(".exe"));
+
+        Assert.True(store.Remove(firstRecord.FilePath));
+        Assert.True(store.Remove(secondRecord.FilePath));
+        Assert.Equal("first executable", File.ReadAllText(firstPath));
+        Assert.Equal("second executable", File.ReadAllText(secondPath));
+    }
+
     public void Dispose()
     {
         try
