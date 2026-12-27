@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<ProtectedFileRecord> _protectedFiles = [];
     private KeeperSettings _settings;
     private bool _protectionRequestInProgress;
+    private bool _syncingProtectPasswordFields;
     private readonly FileEncryptionService _fileEncryptionService = new();
     private CancellationTokenSource? _fileEncryptionCancellation;
     private bool _fileEncryptionInProgress;
@@ -953,7 +954,144 @@ public partial class MainWindow : Window
 
     private void ProtectPassword_Changed(object sender, RoutedEventArgs e)
     {
+        if (_syncingProtectPasswordFields)
+            return;
+
+        if (ProtectPasswordVisibleTextBox.Visibility == Visibility.Visible)
+        {
+            try
+            {
+                _syncingProtectPasswordFields = true;
+                ProtectPasswordVisibleTextBox.Text = ProtectPassword.Password;
+            }
+            finally
+            {
+                _syncingProtectPasswordFields = false;
+            }
+        }
+
         PasswordStrengthText.Text = PasswordTools.Describe(ProtectPassword.Password);
+    }
+
+    private void ConfirmProtectPassword_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_syncingProtectPasswordFields ||
+            ConfirmProtectPasswordVisibleTextBox.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        try
+        {
+            _syncingProtectPasswordFields = true;
+            ConfirmProtectPasswordVisibleTextBox.Text = ConfirmProtectPassword.Password;
+        }
+        finally
+        {
+            _syncingProtectPasswordFields = false;
+        }
+    }
+
+    private void ProtectPasswordVisibleTextBox_TextChanged(
+        object sender,
+        TextChangedEventArgs e)
+    {
+        if (_syncingProtectPasswordFields ||
+            ProtectPasswordVisibleTextBox.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        try
+        {
+            _syncingProtectPasswordFields = true;
+            ProtectPassword.Password = ProtectPasswordVisibleTextBox.Text;
+        }
+        finally
+        {
+            _syncingProtectPasswordFields = false;
+        }
+
+        PasswordStrengthText.Text = PasswordTools.Describe(ProtectPassword.Password);
+    }
+
+    private void ConfirmProtectPasswordVisibleTextBox_TextChanged(
+        object sender,
+        TextChangedEventArgs e)
+    {
+        if (_syncingProtectPasswordFields ||
+            ConfirmProtectPasswordVisibleTextBox.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        try
+        {
+            _syncingProtectPasswordFields = true;
+            ConfirmProtectPassword.Password = ConfirmProtectPasswordVisibleTextBox.Text;
+        }
+        finally
+        {
+            _syncingProtectPasswordFields = false;
+        }
+    }
+
+    private void ToggleProtectPasswordVisibility_Click(object sender, RoutedEventArgs e)
+    {
+        ToggleProtectionPasswordVisibility(
+            ProtectPassword,
+            ProtectPasswordVisibleTextBox,
+            ProtectPasswordVisibilityGlyph,
+            ProtectPasswordVisibilityButton);
+    }
+
+    private void ToggleConfirmProtectPasswordVisibility_Click(object sender, RoutedEventArgs e)
+    {
+        ToggleProtectionPasswordVisibility(
+            ConfirmProtectPassword,
+            ConfirmProtectPasswordVisibleTextBox,
+            ConfirmProtectPasswordVisibilityGlyph,
+            ConfirmProtectPasswordVisibilityButton);
+    }
+
+    private void ToggleProtectionPasswordVisibility(
+        PasswordBox passwordBox,
+        TextBox visiblePasswordTextBox,
+        TextBlock visibilityGlyph,
+        Button visibilityButton)
+    {
+        bool isPasswordVisible = visiblePasswordTextBox.Visibility == Visibility.Visible;
+
+        if (isPasswordVisible)
+        {
+            try
+            {
+                _syncingProtectPasswordFields = true;
+                passwordBox.Password = visiblePasswordTextBox.Text;
+                visiblePasswordTextBox.Clear();
+            }
+            finally
+            {
+                _syncingProtectPasswordFields = false;
+            }
+
+            visiblePasswordTextBox.Visibility = Visibility.Collapsed;
+            passwordBox.Visibility = Visibility.Visible;
+            visibilityGlyph.Text = "\\uE890";
+            visibilityButton.ToolTip = "Show password";
+            passwordBox.Focus();
+            Keyboard.Focus(passwordBox);
+            return;
+        }
+
+        visiblePasswordTextBox.Text = passwordBox.Password;
+        passwordBox.Visibility = Visibility.Collapsed;
+        visiblePasswordTextBox.Visibility = Visibility.Visible;
+        visibilityGlyph.Text = "\\uE8A7";
+        visibilityButton.ToolTip = "Hide password";
+        visiblePasswordTextBox.Focus();
+        Keyboard.Focus(visiblePasswordTextBox);
+        visiblePasswordTextBox.CaretIndex = visiblePasswordTextBox.Text.Length;
     }
 
     private void ProtectFileGeneratePassword_Click(object sender, RoutedEventArgs e)
