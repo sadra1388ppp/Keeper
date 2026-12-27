@@ -183,6 +183,7 @@ public static class TehranTime
             request[0] = 0x23; // NTP version 4, client mode.
 
             DateTimeOffset t1 = DateTimeOffset.UtcNow;
+            WriteNtpTimestamp(request, 40, t1);
             await client.SendAsync(request.AsMemory(), timeout.Token).ConfigureAwait(false);
 
             var response = await client.ReceiveAsync(timeout.Token).ConfigureAwait(false);
@@ -209,7 +210,7 @@ public static class TehranTime
             var earliestSupportedServerTime = new DateTimeOffset(
                 2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
             var latestSupportedServerTime = new DateTimeOffset(
-                2036, 1, 1, 0, 0, 0, TimeSpan.Zero);
+                2100, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
             // Validate the server's own timestamps. Do not compare them with
             // the device clock: the latter may be intentionally or accidentally wrong.
@@ -252,16 +253,38 @@ public static class TehranTime
 
     private static DateTimeOffset ReadNtpTimestamp(byte[] packet, int offset)
     {
-        uint seconds = BinaryPrimitives.ReadUInt32BigEndian(
+        uint secondsSinceEraStart = BinaryPrimitives.ReadUInt32BigEndian(
             packet.AsSpan(offset, sizeof(uint)));
         uint fraction = BinaryPrimitives.ReadUInt32BigEndian(
             packet.AsSpan(offset + sizeof(uint), sizeof(uint)));
 
+        // NTP seconds roll over every 136 years. Pick the era nearest the
+        // device's approximate date; its clock may be off by minutes or hours,
+        // but that does not affect the NTP offset calculation itself.
+        long approximateNtpSeconds =
+            (DateTimeOffset.UtcNow.UtcTicks + NtpToUnixEpochTicks) /
+            TimeSpan.TicksPerSecond;
+        long era = (long)Math.Round(
+            (approximateNtpSeconds - secondsSinceEraStart) / 4_294_967_296d);
+        long fullNtpSeconds = secondsSinceEraStart + era * 4_294_967_296L;
+
         long fractionTicks = (long)(((ulong)fraction * TimeSpan.TicksPerSecond) >> 32);
-        long utcTicks = checked((long)seconds * TimeSpan.TicksPerSecond +
+        long utcTicks = checked(fullNtpSeconds * TimeSpan.TicksPerSecond +
                                 fractionTicks - NtpToUnixEpochTicks);
 
         return new DateTimeOffset(utcTicks, TimeSpan.Zero);
+    }
+
+    private static void WriteNtpTimestamp(byte[] packet, int offset, DateTimeOffset utc)
+    {
+        long ntpTicks = checked(utc.UtcTicks + NtpToUnixEpochTicks);
+        uint seconds = checked((uint)(ntpTicks / TimeSpan.TicksPerSecond));
+        uint fraction = (uint)(((ulong)(ntpTicks % TimeSpan.TicksPerSecond) << 32) /
+                               TimeSpan.TicksPerSecond);
+
+        BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(offset, sizeof(uint)), seconds);
+        BinaryPrimitives.WriteUInt32BigEndian(
+            packet.AsSpan(offset + sizeof(uint), sizeof(uint)), fraction);
     }
 
     private static TimeZoneInfo ResolveTehranTimeZone()
