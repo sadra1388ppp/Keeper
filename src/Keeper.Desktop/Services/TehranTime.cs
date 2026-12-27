@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
@@ -205,8 +206,16 @@ public static class TehranTime
 
             DateTimeOffset t2 = ReadNtpTimestamp(packet, 32);
             DateTimeOffset t3 = ReadNtpTimestamp(packet, 40);
-            if (t3 < t2 - TimeSpan.FromSeconds(1) ||
-                t3 > t4 + TimeSpan.FromSeconds(10))
+            var earliestSupportedServerTime = new DateTimeOffset(
+                2020, 1, 1, 0, 0, 0, TimeSpan.Zero);
+            var latestSupportedServerTime = new DateTimeOffset(
+                2036, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+            // Validate the server's own timestamps. Do not compare them with
+            // the device clock: the latter may be intentionally or accidentally wrong.
+            if (t2 < earliestSupportedServerTime || t2 >= latestSupportedServerTime ||
+                t3 < t2 - TimeSpan.FromSeconds(1) ||
+                t3 > t2 + TimeSpan.FromSeconds(10))
             {
                 return null;
             }
@@ -243,17 +252,10 @@ public static class TehranTime
 
     private static DateTimeOffset ReadNtpTimestamp(byte[] packet, int offset)
     {
-        uint seconds = (uint)(
-            (packet[offset] << 24) |
-            (packet[offset + 1] << 16) |
-            (packet[offset + 2] << 8) |
-            packet[offset + 3]);
-
-        uint fraction = (uint)(
-            (packet[offset + 4] << 24) |
-            (packet[offset + 5] << 16) |
-            (packet[offset + 6] << 8) |
-            packet[offset + 7]);
+        uint seconds = BinaryPrimitives.ReadUInt32BigEndian(
+            packet.AsSpan(offset, sizeof(uint)));
+        uint fraction = BinaryPrimitives.ReadUInt32BigEndian(
+            packet.AsSpan(offset + sizeof(uint), sizeof(uint)));
 
         long fractionTicks = (long)(((ulong)fraction * TimeSpan.TicksPerSecond) >> 32);
         long utcTicks = checked((long)seconds * TimeSpan.TicksPerSecond +
