@@ -5,7 +5,7 @@ namespace Keeper.Desktop.Models;
 
 public sealed class ActivityEntry
 {
-    public DateTime Timestamp { get; set; } = DateTime.UtcNow;
+    public DateTime Timestamp { get; set; } = TehranTime.UtcNow;
 
     [JsonIgnore]
     public DateTime TimestampUtc => Timestamp.Kind switch
