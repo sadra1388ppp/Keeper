@@ -229,14 +229,14 @@
                 <TabItem>
                     <Grid Margin="0,4,0,2" ClipToBounds="True">
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="192"/>
                             <RowDefinition Height="72"/>
-                            <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
                         <!-- LIVE SYSTEM TELEMETRY -->
-                        <Border Grid.Row="0" CornerRadius="12" ClipToBounds="True"
+                        <Border Grid.Row="1" CornerRadius="12" ClipToBounds="True"
                                 Background="{DynamicResource CardBackground}"
                                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
                                 Margin="0,0,0,8">
@@ -454,7 +454,7 @@
                     </Border>
 
                         <!-- KEEPER ACTIVITY COUNTERS -->
-                        <Grid Grid.Row="1" Margin="0,0,0,8">
+                        <Grid Grid.Row="2" Margin="0,0,0,8">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="*"/>
@@ -516,50 +516,54 @@
                             </Border>
                         </Grid>
 
-                        <!-- MASTER PASSWORD REMINDER -->
-                        <Border x:Name="AppLockReminderBanner" Grid.Row="2"
-                                Visibility="Collapsed" Margin="0,0,0,8"
-                                Padding="13,10" CornerRadius="11"
-                                Background="{DynamicResource AccentSoftBrush}"
-                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                        <!-- MASTER PASSWORD SETUP NOTICE -->
+                        <Border x:Name="AppLockReminderBanner" Grid.Row="0"
+                                Visibility="Collapsed" Margin="0,0,0,10"
+                                Padding="13,11" CornerRadius="12"
+                                Background="{DynamicResource CardBackground}"
+                                BorderBrush="{DynamicResource LineBrush}"
+                                BorderThickness="1">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <Border Width="38" Height="38" CornerRadius="10"
-                                        Background="{DynamicResource CardRaised}"
-                                        BorderBrush="{DynamicResource LineBrush}"
-                                        BorderThickness="1" VerticalAlignment="Center">
-                                    <TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets"
-                                               FontSize="19" Foreground="{DynamicResource AccentBrush}"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                                <Border Width="40" Height="40" CornerRadius="11"
+                                        Background="{DynamicResource AccentSoftBrush}"
+                                        VerticalAlignment="Center">
+                                    <TextBlock Text="&#xE72E;"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="19"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
                                 </Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center"
-                                            Margin="12,0,12,0">
-                                    <TextBlock Text="SECURE YOUR KEEPER WORKSPACE"
+
+                                <StackPanel Grid.Column="1"
+                                            VerticalAlignment="Center"
+                                            Margin="13,0,14,0">
+                                    <TextBlock Text="MASTER PASSWORD NOT SET"
                                                FontSize="9" FontWeight="Bold"
                                                Foreground="{DynamicResource AccentBrush}"/>
-                                    <TextBlock Text="Create a master password to lock KEEPER at startup and after 30 seconds of inactivity."
+                                    <TextBlock Text="Add a master password to protect KEEPER when it starts and after periods of inactivity."
                                                FontSize="10" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextPrimary}" Margin="0,3,0,0"/>
+                                               Foreground="{DynamicResource TextPrimary}"
+                                               Margin="0,4,0,0"/>
                                 </StackPanel>
-                                <Button Grid.Column="2" Content="Set master password"
+
+                                <Button Grid.Column="2"
+                                        Content="SET UP PASSWORD"
                                         Click="AppLockReminderSetPassword_Click"
                                         Background="{DynamicResource AccentBrush}"
                                         Foreground="{DynamicResource ChromeBadgeForeground}"
-                                        BorderThickness="0" Padding="13,8"
-                                        FontSize="10" FontWeight="SemiBold"
-                                        Cursor="Hand" Margin="0,0,7,0"/>
-                                <Button Grid.Column="3" Content="Dismiss"
-                                        Click="DismissAppLockReminder_Click"
-                                        Background="Transparent"
-                                        Foreground="{DynamicResource TextMuted}"
-                                        BorderBrush="{DynamicResource LineBrush}"
-                                        BorderThickness="1" Padding="12,8"
-                                        FontSize="10" Cursor="Hand"/>
+                                        BorderThickness="0"
+                                        Padding="15,9"
+                                        FontSize="9" FontWeight="Bold"
+                                        MinHeight="0" Height="38"
+                                        Cursor="Hand"
+                                        VerticalAlignment="Center"/>
                             </Grid>
                         </Border>
 
@@ -651,7 +655,7 @@
                                         </Grid.ColumnDefinitions>
 
                                         <StackPanel Grid.Column="0" Margin="0,0,10,0">
-                                            <Grid Height="30">
+                                            <Grid Height="36">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
                                                     <ColumnDefinition Width="Auto"/>
@@ -660,10 +664,15 @@
                                                            Foreground="{DynamicResource TextPrimary}"
                                                            FontWeight="SemiBold" FontSize="11"
                                                            VerticalAlignment="Center"/>
-                                                <Button Grid.Column="1" Content="Generate"
+                                                <Button Grid.Column="1"
+                                                        Content="RANDOM GENERATOR"
                                                         Style="{StaticResource SecondaryButton}"
-                                                        MinWidth="84" Height="28" Padding="9,4"
-                                                        FontSize="9"
+                                                        Width="132" MinWidth="132"
+                                                        Height="30" MinHeight="0"
+                                                        Padding="8,4"
+                                                        FontSize="8" FontWeight="Bold"
+                                                        HorizontalContentAlignment="Center"
+                                                        VerticalAlignment="Center"
                                                         Click="ProtectFileGeneratePassword_Click"/>
                                             </Grid>
                                             <Grid Height="48" Margin="0,7,0,0">
