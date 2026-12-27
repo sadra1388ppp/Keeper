@@ -263,7 +263,7 @@ public sealed class FileProtectionStore
                     PasswordHashBase64 = Convert.ToBase64String(generatedHash),
                     Iterations = Iterations,
                     DefaultApplicationPath = normalizedApplicationPath,
-                    CreatedAtUtc = DateTime.UtcNow
+                    CreatedAtUtc = TehranTime.UtcNow
                 };
 
                 database.Records.Add(record);
