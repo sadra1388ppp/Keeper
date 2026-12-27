@@ -1,23 +1,131 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+
 namespace Keeper.Desktop.Services;
 
 /// <summary>
-/// Provides application timestamps using Tehran time, independent of the
-/// computer's configured time zone. This does not change Windows settings.
+/// Provides Tehran time from independent Internet NTP sources without changing
+/// the computer clock or Windows time-zone settings. A monotonic stopwatch keeps
+/// the synchronized clock moving between network refreshes.
 /// </summary>
 public static class TehranTime
 {
+    private const long NtpToUnixEpochTicks = 2_208_988_800L * TimeSpan.TicksPerSecond;
+    private static readonly string[] NtpServers =
+    [
+        "time.cloudflare.com",
+        "time.google.com",
+        "pool.ntp.org"
+    ];
+
     private static readonly Lazy<TimeZoneInfo> TehranZone = new(ResolveTehranTimeZone);
+    private static readonly object Sync = new();
+    private static long _anchorUtcTicks;
+    private static long _anchorStopwatchTicks;
+    private static bool _hasNetworkTime;
+    private static int _synchronizedSourceCount;
+    private static int _backgroundSyncStarted;
 
     /// <summary>
-    /// Current Tehran time as a DateTime suitable for the app's local timestamp fields.
+    /// Current UTC instant. Uses network-synchronized time when available and
+    /// falls back to the device clock only while network synchronization is unavailable.
     /// </summary>
-    public static DateTime Now => ConvertUtcToTehran(DateTime.UtcNow);
+    public static DateTime UtcNow => new(GetUtcNowTicks(), DateTimeKind.Utc);
 
-    /// <summary>
-    /// Current Tehran time with its explicit UTC offset, for diagnostic logs.
-    /// </summary>
+    /// <summary>Current Tehran wall-clock time, independent of the device time zone.</summary>
+    public static DateTime Now => ConvertUtcToTehran(UtcNow);
+
+    /// <summary>Current Tehran time with its explicit UTC offset.</summary>
     public static DateTimeOffset NowOffset =>
-        TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TehranZone.Value);
+        TimeZoneInfo.ConvertTime(new DateTimeOffset(UtcNow), TehranZone.Value);
+
+    /// <summary>True after at least one valid NTP server has supplied a time sample.</summary>
+    public static bool IsNetworkSynchronized
+    {
+        get
+        {
+            lock (Sync)
+                return _hasNetworkTime;
+        }
+    }
+
+    /// <summary>Number of valid NTP sources used in the latest successful sync.</summary>
+    public static int SynchronizedSourceCount
+    {
+        get
+        {
+            lock (Sync)
+                return _synchronizedSourceCount;
+        }
+    }
+
+    public static string SynchronizationStatus =>
+        IsNetworkSynchronized
+            ? $"INTERNET TIME · {SynchronizedSourceCount} NTP SOURCE(S)"
+            : "NOT SYNCED · DEVICE CLOCK FALLBACK";
+
+    /// <summary>
+    /// Starts initial synchronization immediately and refreshes it periodically.
+    /// This method is safe to call more than once.
+    /// </summary>
+    public static void StartBackgroundSynchronization()
+    {
+        if (Interlocked.Exchange(ref _backgroundSyncStarted, 1) != 0)
+            return;
+
+        _ = Task.Run(async () =>
+        {
+            while (true)
+            {
+                await SynchronizeFromNetworkAsync().ConfigureAwait(false);
+                await Task.Delay(TimeSpan.FromMinutes(20)).ConfigureAwait(false);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Queries independent NTP servers concurrently and uses the median estimate.
+    /// The device clock is never modified.
+    /// </summary>
+    public static async Task<bool> SynchronizeFromNetworkAsync()
+    {
+        var tasks = NtpServers.Select(QueryNtpServerAsync);
+        var results = await Task.WhenAll(tasks).ConfigureAwait(false);
+        var validSamples = results.Where(sample => sample is not null)
+            .Select(sample => sample!)
+            .ToArray();
+
+        if (validSamples.Length == 0)
+            return false;
+
+        long finishStopwatchTicks = Stopwatch.GetTimestamp();
+        long[] estimatesAtFinish = validSamples
+            .Select(sample =>
+            {
+                long elapsed = finishStopwatchTicks - sample.ReceiveStopwatchTicks;
+                long elapsedTimeTicks = (long)(elapsed *
+                    (double)TimeSpan.TicksPerSecond / Stopwatch.Frequency);
+                return sample.UtcAtReceive.UtcTicks + elapsedTimeTicks;
+            })
+            .Order()
+            .ToArray();
+
+        long medianTicks = estimatesAtFinish.Length % 2 == 1
+            ? estimatesAtFinish[estimatesAtFinish.Length / 2]
+            : (estimatesAtFinish[estimatesAtFinish.Length / 2 - 1] / 2) +
+              (estimatesAtFinish[estimatesAtFinish.Length / 2] / 2);
+
+        lock (Sync)
+        {
+            _anchorUtcTicks = medianTicks;
+            _anchorStopwatchTicks = finishStopwatchTicks;
+            _synchronizedSourceCount = validSamples.Length;
+            _hasNetworkTime = true;
+        }
+
+        return true;
+    }
 
     /// <summary>
     /// Converts a UTC instant to Tehran wall-clock time.
@@ -33,6 +141,129 @@ public static class TehranTime
         };
 
         return TimeZoneInfo.ConvertTimeFromUtc(normalizedUtc, TehranZone.Value);
+    }
+
+    private static long GetUtcNowTicks()
+    {
+        lock (Sync)
+        {
+            if (!_hasNetworkTime)
+                return DateTime.UtcNow.Ticks;
+
+            long elapsedStopwatchTicks = Math.Max(
+                0,
+                Stopwatch.GetTimestamp() - _anchorStopwatchTicks);
+            long elapsedTimeTicks = (long)(elapsedStopwatchTicks *
+                (double)TimeSpan.TicksPerSecond / Stopwatch.Frequency);
+
+            return _anchorUtcTicks + elapsedTimeTicks;
+        }
+    }
+
+    private static async Task<NtpSample?> QueryNtpServerAsync(string host)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+
+        try
+        {
+            var addresses = await Dns.GetHostAddressesAsync(host, timeout.Token)
+                .ConfigureAwait(false);
+            var address = addresses.FirstOrDefault(item =>
+                              item.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+                          ?? addresses.FirstOrDefault();
+
+            if (address is null)
+                return null;
+
+            using var client = new UdpClient(address.AddressFamily);
+            client.Connect(new IPEndPoint(address, 123));
+
+            var request = new byte[48];
+            request[0] = 0x23; // NTP version 4, client mode.
+
+            DateTimeOffset t1 = DateTimeOffset.UtcNow;
+            await client.SendAsync(request.AsMemory(), timeout.Token).ConfigureAwait(false);
+
+            var response = await client.ReceiveAsync(timeout.Token).ConfigureAwait(false);
+            long receiveStopwatchTicks = Stopwatch.GetTimestamp();
+            DateTimeOffset t4 = DateTimeOffset.UtcNow;
+            byte[] packet = response.Buffer;
+
+            if (packet.Length < 48)
+                return null;
+
+            int leapIndicator = packet[0] >> 6;
+            int version = (packet[0] >> 3) & 0x07;
+            int mode = packet[0] & 0x07;
+            int stratum = packet[1];
+
+            if (leapIndicator == 3 || version < 3 || mode != 4 ||
+                stratum is < 1 or > 15)
+            {
+                return null;
+            }
+
+            DateTimeOffset t2 = ReadNtpTimestamp(packet, 32);
+            DateTimeOffset t3 = ReadNtpTimestamp(packet, 40);
+            if (t3 < t2 - TimeSpan.FromSeconds(1) ||
+                t3 > t4 + TimeSpan.FromSeconds(10))
+            {
+                return null;
+            }
+
+            long offsetTicks =
+                ((t2.UtcTicks - t1.UtcTicks) + (t3.UtcTicks - t4.UtcTicks)) / 2;
+            long roundTripTicks =
+                (t4.UtcTicks - t1.UtcTicks) - (t3.UtcTicks - t2.UtcTicks);
+
+            if (roundTripTicks < -TimeSpan.FromMilliseconds(250).Ticks ||
+                roundTripTicks > TimeSpan.FromSeconds(3).Ticks)
+            {
+                return null;
+            }
+
+            return new NtpSample(
+                new DateTimeOffset(t4.UtcTicks + offsetTicks, TimeSpan.Zero),
+                receiveStopwatchTicks);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (SocketException)
+        {
+            return null;
+        }
+        catch (System.Net.Sockets.SocketException)
+        {
+            return null;
+        }
+        catch (Exception)
+        {
+            // A failed time server must not prevent KEEPER from starting.
+            return null;
+        }
+    }
+
+    private static DateTimeOffset ReadNtpTimestamp(byte[] packet, int offset)
+    {
+        uint seconds = (uint)(
+            (packet[offset] << 24) |
+            (packet[offset + 1] << 16) |
+            (packet[offset + 2] << 8) |
+            packet[offset + 3]);
+
+        uint fraction = (uint)(
+            (packet[offset + 4] << 24) |
+            (packet[offset + 5] << 16) |
+            (packet[offset + 6] << 8) |
+            packet[offset + 7]);
+
+        long fractionTicks = (long)(((ulong)fraction * TimeSpan.TicksPerSecond) >> 32);
+        long utcTicks = checked((long)seconds * TimeSpan.TicksPerSecond +
+                                fractionTicks - NtpToUnixEpochTicks);
+
+        return new DateTimeOffset(utcTicks, TimeSpan.Zero);
     }
 
     private static TimeZoneInfo ResolveTehranTimeZone()
@@ -56,4 +287,8 @@ public static class TehranTime
         throw new TimeZoneNotFoundException(
             "The Tehran time zone is not available on this computer.");
     }
+
+    private sealed record NtpSample(
+        DateTimeOffset UtcAtReceive,
+        long ReceiveStopwatchTicks);
 }
