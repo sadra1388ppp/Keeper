@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Shapes;
+using WpfPath = System.Windows.Shapes.Path;
 using Keeper.Desktop.Services;
 
 namespace Keeper.Desktop.Views;
@@ -71,7 +71,7 @@ public partial class AppLockWindow : Window
     private static void TogglePasswordVisibility(
         PasswordBox hiddenInput,
         TextBox visibleInput,
-        Path visibilitySlash,
+        WpfPath visibilitySlash,
         Button visibilityButton)
     {
         if (visibleInput.Visibility == Visibility.Visible)
