@@ -1161,13 +1161,14 @@ public partial class MainWindow : Window
 
             var originalExtension = Path.GetExtension(filePath);
 
-            // Executables are launched directly through the Windows shell. For file
-            // types handled by packaged apps (for example Photos), the shell can also
-            // resolve the user's default even when no desktop executable path exists.
+            // PDF files and executables use the Windows shell so the current
+            // per-extension handler is respected, even if an older PDF viewer was saved.
+            // The browser default and the .pdf file handler are separate Windows choices.
             var defaultApplication = string.Equals(
-                originalExtension,
-                ".exe",
-                StringComparison.OrdinalIgnoreCase)
+                    originalExtension,
+                    ".exe",
+                    StringComparison.OrdinalIgnoreCase) ||
+                DefaultApplicationLauncher.ShouldUseWindowsDefault(originalExtension)
                 ? DefaultApplicationLauncher.ShellDefaultApplication
                 : _protectionStore.GetDefaultApplicationForExtension(originalExtension);
 
